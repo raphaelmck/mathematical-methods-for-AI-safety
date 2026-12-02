@@ -360,7 +360,7 @@ Every training signal, benchmark and safety evaluation is a
 tracks a goal $G$ that we cannot. Goodhart's observation, as quoted by
 Manheim and Garrabrant \cite[fn.~1]{manheim2018}, was that ``any
 observed statistical regularity will tend to collapse once pressure is
-placed upon it for control purposes'' \cite{goodhart1975}. The safety
+placed upon it for control purposes''. The safety
 claim at stake is that a system which passes an evaluation still meets
 it once the system, or the world around it, has been optimized against
 that evaluation. In the language of Section~\ref{sec:identification}, the observation is an
@@ -921,8 +921,8 @@ asks what all of this assumes about the judge.
 % -------------------------------------------------------------
 \subsection{Interactive proofs and alternation}
 \label{sec:ip}
-% Not on the reading list: Sipser 2013 and Shamir 1992 (background,
-% cited through Irving et al. and Brown-Cohen et al.).
+% Not on the reading list: Sipser 2013 (background, cited through Irving
+% et al.).
 
 A language $L \subseteq \{0,1\}^*$ is in $\Sigma_k^{\mathrm P}$ if there
 are a polynomial-time $H$ and a polynomial $p$ such that
@@ -939,8 +939,8 @@ PSPACE-complete, the result Irving et al.\ cite as Theorem~8.9 of
 \cite{sipser2013}. Interactive proofs reach PSPACE differently: a
 polynomial-time verifier exchanging messages with a single,
 computationally unbounded prover can verify any polynomial-space
-computation, that is, $\mathrm{IP} = \mathrm{PSPACE}$ \cite{shamir1992},
-as Brown-Cohen et al.\ recall \cite[\S1]{browncohen2023}. Debate
+computation, that is, $\mathrm{IP} = \mathrm{PSPACE}$, as
+Brown-Cohen et al.\ recall \cite[\S1]{browncohen2023}. Debate
 replaces the single prover by two competing ones, and
 Lemma~\ref{lem:alternation} is the bridge: optimal play in a game of
 alternating moves evaluates a formula with alternating quantifiers.
@@ -1086,10 +1086,7 @@ computation, $B$ chooses which half to dispute, and the recursion ends
 at a single transition of $M$, which $V$ checks \cite[\S5]{browncohen2023}.
 This is the bisection of Example~\ref{ex:primes}, but now the honest
 prover only reports configurations of a computation it actually runs.
-For comparison, the best known doubly-efficient interactive proof with a
-single prover needs verifier time $O(S^2\,\mathrm{polylog}\, T)$
-\cite{reingold2021}, as Brown-Cohen et al.\ note
-\cite[\S5]{browncohen2023}. With \emph{cross-examination}, the parties
+With \emph{cross-examination}, the parties
 may query independent, non-communicating copies of both debaters
 \cite[Def.~5.2]{browncohen2023}. In (b), $A$ writes out the whole
 transcript, $B$ names a supposedly wrong location, and $V$ checks only
@@ -1265,9 +1262,10 @@ Let $\alpha \in (0,1]$.
 
 Monitorable implies identified, and identified relative to $\mathcal P$
 implies decodable under each $P \in \mathcal P$. No converse holds.
-Proposition~\ref{prop:confound} separates (1) from (2),
-Section~\ref{sec:truth} recalls why an accurate probe may rest on
-information the network does not use, and
+Proposition~\ref{prop:confound} separates (1) from (2). A variable
+stored in coordinates of $h$ that the network's output ignores is
+decodable but not used, which is why the conditions for representation
+in Section~\ref{sec:truth} list use separately.
 Section~\ref{sec:probes-discussion} separates (2) from (4). Level (2) is
 identification in the sense of Definition~\ref{def:identification}, and
 Proposition~\ref{prop:nonid} shows why it asks for independence.
@@ -1962,8 +1960,8 @@ to violate it as the route to shutdownability that he is exploring
 % -------------------------------------------------------------
 \subsection{Further results}
 \label{sec:utility-further}
-% Not on the reading list: Bolker 1967, Karni and Schmeidler 2016 and
-%   Bales 2023 (expected-utility/extra/). Shah 2018 and Thornley 2024,
+% Not on the reading list: Bolker 1967 (expected-utility/extra/). Shah
+%   2018 and Thornley 2024,
 %   cited above, are also in extra/.
 
 In Jeffrey's framework, preferences between propositions are
@@ -1973,15 +1971,7 @@ probability on a complete atom-free Boolean algebra
 Theorem~\ref{thm:vnm}: $(J, P)$ is determined ``only to within
 composition with a suitable fractional linear transformation''
 $(J, P) \mapsto (aJ + bP,\, cJ + dP)$ with $ad - bc > 0$
-\cite[\S6]{bolker1967}. Karni and Schmeidler recover a unique
-probability under state dependence by observing a second preference
-relation, on state-prize lotteries, of the hypothetical kind Karni~1993
-objects to \cite[Thm.~2]{karni2016}. Bales argues that the case for
-modelling advanced AI as an expected-utility maximizer fails twice: no
-exploitability argument has been given for continuity, and without restrictions
-on outcomes ``any behaviour can be explained as if it were EU maximising
-behaviour'' \cite[\S\S5.1, 7.1]{bales2023}, the point of
-Proposition~\ref{prop:histories}.
+\cite[\S6]{bolker1967}.
 
 % -------------------------------------------------------------
 \subsection{Discussion}
@@ -1991,8 +1981,9 @@ Proposition~\ref{prop:histories}.
 
 Table~\ref{tab:utility} shows that identification improves only when the
 model class shrinks, by an assumption such as state independence or a
-utility on states, or when the observation grows, as with Karni and
-Schmeidler's second relation. More choices of the same kind never help.
+utility on states, or when the observation grows, as when Anscombe and
+Aumann ``enlarge the domain of choice in the Savage formulation''
+\cite[Ch.~4]{kreps1988}. More choices of the same kind never help.
 Coherence arguments would derive the restriction to expected-utility
 maximizers from competence instead of assuming it, and for completeness
 that inference fails (Proposition~\ref{prop:thornley}).
@@ -2054,8 +2045,8 @@ POWER, Section~\ref{sec:symmetry} gives the symmetry argument of Turner
 et al.\ \cite{turner2021}, and Section~\ref{sec:retarget} its
 quantitative form due to Turner and Tadepalli \cite{turner2022}.
 Section~\ref{sec:lotteries} presents Tarsney's order on available
-lotteries \cite{tarsney2025}, and Section~\ref{sec:thorstad} Thorstad's
-account of what the theorems do not show \cite{thorstad2024}.
+lotteries \cite{tarsney2025}, and Section~\ref{sec:power-discussion}
+asks, with Thorstad \cite{thorstad2024}, what the measure contributes.
 
 % -------------------------------------------------------------
 \subsection{POWER and optimality probability}
@@ -2141,9 +2132,7 @@ Figure~3 state lie on a segment in direction $e_{s_2} - e_{s_1}$, for its
 two 1-cycles $s_1, s_2$, of extent $\gamma/(1-\gamma)$. Since
 $\E|U - U'| = \tfrac13$ for independent $U, U'$ uniform on
 $[-\tfrac12, \tfrac12]$, this recovers $\tfrac12$ and $\tfrac23$. POWER
-thus compares states by the size of what they can reach. That size
-depends on how outcomes are divided into states
-(Proposition~\ref{prop:granularity}).
+thus compares states by the size of what they can reach.
 
 POWER depends on $D$: the point mass on the reward that is $1$ at a
 terminal state $\varnothing$ and $0$ elsewhere gives $\varnothing$
@@ -2504,94 +2493,38 @@ choice probabilities are continuous in the available lotteries, so near
 absolute power is nearly as attractive \cite[\S6]{tarsney2025}.
 
 % -------------------------------------------------------------
-\subsection{What the theorems do not show}
-\label{sec:thorstad}
-% Not from the papers: Proposition (granularity), its proof and the
-%   reading after it; the use of Remark exchangeable for "whose measure".
-
-Thorstad grants the mathematics and disputes the inference to
-catastrophe. That inference needs values pursued ``to a degree that, if
-successful, would lead to the permanent and existentially catastrophic
-disempowerment of humanity'' \cite[\S2]{thorstad2024}. Of his five
-challenges \cite[\S3]{thorstad2024}, three become mathematical points
-for Turner et al.'s model.
-
-\paragraph{What is shown.}
-The theorems are compatible with an agent that seeks power by shutting
-itself down, if it regards shutdown as best \cite[\S5.4.1]{thorstad2024},
-and Turner et al.\ caution that ``learned policies are rarely optimal''
-\cite[\S7]{turner2021}.
-
-\paragraph{Whose measure?}
-Read as a claim about one agent with credences over rewards,
-$\geq_{\mathrm{most}}$ is ``behaviorally irrelevant'', since the agent
-maximizes expected reward under its credences. Read externally, it
-claims that designers could easily have produced a permuted reward
-\cite[\S5.4.3]{thorstad2024}. Remark~\ref{rem:exchangeable} makes the
-external premise precise: the process that chooses the reward treats
-states exchangeably. A statement about most elements of an orbit says
-nothing about a particular element, such as a reward chosen to be
-moral, unless that element was in effect drawn uniformly from the orbit
-\cite[\S5.4.4]{thorstad2024}.
-% Not from the papers: Thorstad's restatement of >=_most (Sec. 5.2) writes
-%   a strict inequality between the two counts, under which no f satisfies
-%   f >=_most f; his gloss says "at least as many". We follow Turner et
-%   al.'s Def. 6.5; his arguments do not depend on the difference.
-
-\paragraph{Dreamland.}
-Replace the shutdown state by ``Dreamland'', a large set of states that
-are mutually reachable and can never be left. If it is large enough,
-most agents ``can be induced to count sheep''
-\cite[\S5.4.3]{thorstad2024}. A version with absorbing states isolates
-the mathematical point.
-
-\begin{proposition}[Counting depends on how outcomes are split into states]
-\label{prop:granularity}
-Suppose each action $a_j$ at $s$ ($j = 1, \dots, m$) can reach each state
-of a set $\mathcal C_j$ of terminal states with probability $1$ and no
-other recurrent state, with the $\mathcal C_j$ pairwise disjoint and
-$k_j = |\mathcal C_j|$. If $r$ has i.i.d.\ coordinates with a continuous
-distribution, then $\P(a_j \text{ is average-optimal}) =
-k_j/(k_1 + \dots + k_m)$.
-\end{proposition}
-
-\begin{proof}
-As in Corollary~\ref{cor:shutdown}, the argmax of $r$ over
-$\bigcup_j \mathcal C_j$ is uniform.
-\end{proof}
-
-Describing shutdown as $k$ absorbing states instead of one raises its
-probability from $1/(n+1)$ to $k/(n+k)$, which exceeds $\tfrac12$ once
-$k > n$. POWER moves the same way (Proposition~\ref{prop:width}). A
-measure of power that supports a safety claim must be invariant under
-splitting a state into indistinguishable copies, or justify its
-granularity.
-
-% -------------------------------------------------------------
 \subsection{Discussion}
 \label{sec:power-discussion}
-% Not from the papers: the synthesis, the further questions (the first
-%   adapted from Turner and Tadepalli, Sec. 6.2) and the bridge.
+% Not from the papers: the synthesis, the use of Remark (exchangeable)
+%   to make Thorstad's external reading precise, the further question
+%   (adapted from Turner and Tadepalli, Sec. 6.2) and the bridge.
 
 The prior over goals does the work. Every positive result either counts
 orbits, which is to assume an exchangeable prior
 (Remark~\ref{rem:exchangeable}), or quantifies over symmetric priors, and
 Proposition~\ref{prop:incomplete} shows that a complete ranking by power
-must use more information about how goals are generated. The measure
-turns ``the environment does not determine behaviour'' into a
-probability statement, and the conclusion is only as strong as the
-measure. What the theorems do establish is that power-seeking is not a
+must use more information about how goals are generated. Thorstad,
+granting the mathematics, presses this point
+\cite[\S5.4.3]{thorstad2024}. Read as a claim about one agent with
+credences over rewards, $\geq_{\mathrm{most}}$ is ``behaviorally
+irrelevant'', since the agent maximizes expected reward under its
+credences. Read externally, it assumes that designers could easily have
+produced a permuted reward. By Remark~\ref{rem:exchangeable}, that is
+the premise that the process choosing rewards treats states
+exchangeably, and an orbit statement says nothing about a reward chosen
+deliberately, for instance to be moral \cite[\S5.4.4]{thorstad2024}.
+What the theorems do establish is that power-seeking is not a
 special feature of a few unusual goals: under symmetry, whenever a goal
 makes shutdown optimal, a permuted goal makes avoiding it optimal, at
-least $n$ times over. Whether seeking power implies disempowering
+least $n$ times over (Theorem~\ref{thm:retarget}). Whether seeking power implies disempowering
 others is left open by both Turner et al.\ and Tarsney
 \cite[\S7]{turner2021}, \cite[\S7]{tarsney2025}.
 
 \paragraph{Further questions.}
 When do learned decision rules that converge to a retargetable rule
-inherit its tendency \cite[\S6.2]{turner2022}? Is there a measure of
-power that is unchanged when a state is split into copies and still
-predicts choice?
+inherit its tendency \cite[\S6.2]{turner2022}? The theorems concern
+optimal agents, and ``learned policies are rarely optimal''
+\cite[\S7]{turner2021}.
 
 Across the five topics, a quantity that can be observed or computed has
 stood in for one that cannot. The next section collects these instances.
@@ -2636,7 +2569,7 @@ Section & Observation $\to$ target & Holds when & Fails when \\
   state dependence; histories \\
 \ref{sec:power} Power & environment $\to$ behaviour &
   exchangeable prior (Rem.~\ref{rem:exchangeable}) &
-  asymmetric prior; split states \\
+  asymmetric prior; learned policies \\
 \bottomrule
 \end{tabular}
 \caption{When an observation identifies or certifies its target.}
@@ -2692,8 +2625,8 @@ a result of the report.
         $d = \max_z \|\mu_z - \mu'_z\|$, and $\mathcal F$ the
         class-conditional mean scores $\langle w, \mu_z\rangle$ of unit
         vectors $w$. These are $1$-Lipschitz and separate points, and by
-        Theorem~\ref{thm:leace} they are all that a linear probe trained
-        with a convex loss can use. A probe monitor certifies only while
+        Theorem~\ref{thm:leace} whether a linear probe trained with a
+        convex loss beats a constant depends on nothing else. A probe monitor certifies only while
         training leaves the class means in place
         (Section~\ref{sec:probes-discussion}).
 \end{itemize}
@@ -2766,9 +2699,8 @@ which is at most $\delta$ for the stated $t$.
 
 % Manual bibliography until references.bib is in use. Alphabetical by
 % first author. Entries copied from llm-report.tex (checked); debate
-% entries checked against the PDFs in debate/. Reingold et al., Shamir and
-% Sipser are taken from the reference lists of Brown-Cohen et al. 2023 and
-% Irving et al. (not in the folder).
+% entries checked against the PDFs in debate/. Sipser is taken from the
+% reference list of Irving et al. (not in the folder).
 % Probe entries checked against the PDFs in linear-probes/.
 % Power-seeking entries checked against the PDFs in power-seeking/.
 % Expected-utility entries checked against the PDFs in expected-utility/
@@ -2779,12 +2711,6 @@ which is at most $\delta$ for the stated $t$.
 F.~J.~Anscombe and R.~J.~Aumann,
 \emph{A definition of subjective probability},
 Annals of Mathematical Statistics 34 (1963), 199--205.
-
-\bibitem{bales2023}
-A.~Bales,
-\emph{Will AI avoid exploitation? Artificial general intelligence and
-expected utility theory},
-Philosophical Studies 182 (2025), 1519--1538; online 2023.
 
 \bibitem{barnes2020}
 B.~Barnes,
@@ -2829,11 +2755,6 @@ F.~Dietrich and C.~List,
 \emph{Where do preferences come from?},
 International Journal of Game Theory 42 (2013), 613--637.
 
-\bibitem{goodhart1975}
-C.~A.~E.~Goodhart,
-\emph{Problems of monetary management: the U.K.\ experience},
-Papers in Monetary Economics, Reserve Bank of Australia, 1975.
-
 \bibitem{gustafsson2022}
 J.~E.~Gustafsson,
 \emph{Money-Pump Arguments},
@@ -2855,11 +2776,6 @@ E.~Karni,
 \emph{A definition of subjective probabilities with state-dependent
 preferences},
 Econometrica 61 (1993), 187--198.
-
-\bibitem{karni2016}
-E.~Karni and D.~Schmeidler,
-\emph{An expected utility theory for state-dependent preferences},
-Theory and Decision 81 (2016), 467--478.
 
 \bibitem{karwowski2023}
 J.~Karwowski, O.~Hayman, X.~Bai, K.~Kiendlhofer, C.~Griffin, and J.~Skalse,
@@ -2911,11 +2827,6 @@ J.~C.~Perdomo, T.~Zrnic, C.~Mendler-Dünner, and M.~Hardt,
 \emph{Performative prediction},
 ICML, 2020. arXiv:2002.06673.
 
-\bibitem{reingold2021}
-O.~Reingold, G.~N.~Rothblum, and R.~D.~Rothblum,
-\emph{Constant-round interactive proofs for delegating computation},
-SIAM J.\ Comput.\ 50(3), 2021.
-
 \bibitem{sahoo2026}
 S.~Sahoo, V.~Jain, A.~Chadha, and D.~Chaudhary,
 \emph{Linear probes detect task format, not reasoning mode in language
@@ -2926,11 +2837,6 @@ arXiv:2606.02907, 2026.
 R.~Shah,
 \emph{Coherence arguments do not entail goal-directed behavior},
 AI Alignment Forum, 2 December 2018.
-
-\bibitem{shamir1992}
-A.~Shamir,
-\emph{IP $=$ PSPACE},
-J.\ ACM 39(4) (1992), 869--877.
 
 \bibitem{sipser2013}
 M.~Sipser,
