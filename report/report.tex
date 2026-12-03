@@ -16,7 +16,15 @@
 % ---------- Optional ----------
 \usepackage{enumitem}
 \usepackage{graphicx}
-\usepackage{booktabs}
+\usepackage{booktabs,tabularx}
+\usepackage{needspace}
+\usepackage{tikz}
+\setcounter{tocdepth}{1}
+\hypersetup{
+  bookmarksdepth=2,
+  pdftitle={Mathematical Foundations of AI Safety: Guarantees, Identification, and Their Limits},
+  pdfauthor={Raphaël Michnik}
+}
 \usepackage{xcolor}
 
 % ---------- Theorem environments ----------
@@ -47,16 +55,9 @@
 \DeclareMathOperator{\RSD}{RSD}
 \DeclareMathOperator{\sign}{sign}
 
-% Marks a claim that still has to be checked against the source.
-\newcommand{\verify}[1]{\textsuperscript{\textcolor{red}{[verify: #1]}}}
-
-% Skeleton placeholder: gives LaTeX a place to break after an empty heading.
-% Delete each \tbw as you write that part.
-\newcommand{\tbw}{\par\noindent{\small\color{gray}\textit{To be written.}}\par}
-
 % ---------- Metadata ----------
 \title{\textbf{Mathematical Foundations of AI Safety:\\
-       Guarantees, Identification, and Their Limits}\\
+       Guarantees, Identification, and Their Limits}\\[0.9em]
        \large MATH 480 -- Honours Independent Study}
 
 \author{
@@ -69,37 +70,23 @@ Supervisor: Prof.\ Adam Oberman
 \date{Fall 2026}
 
 % =============================================================
-% Structure (v2).
-%  - One question for the whole report (Section 1.1): when does an observed
-%    quantity certify or identify the target we care about?
-%  - Shared objects are set up once in Section 2 and cited afterwards.
-%  - Each topic section: an unheaded opening paragraph (question + roadmap),
-%    subsections named by their main result, "Further results" for papers
-%    beyond the reading list (none for power-seeking: its extra/ folder is
-%    empty), and a short "Discussion" that ends with a bridge to the next
-%    section.
-%  - Material not taken directly from the papers (our results, proofs,
-%    examples, standard background, interpretations) is flagged with
-%    "% Not from the papers: ...". Neither tag appears in the text.
-%  - Material from outside the reading list is flagged only in comments
-%    ("% Not on the reading list: ..."), never in the text.
-%  - Safety reading and limitations are gathered in the Synthesis. Debate,
-%    Probes, Utility and Power end their Discussion with precise "Further
-%    questions" (no separate section); Goodhart's question is posed in the
-%    Synthesis (certification principle).
-%  - Order: Part I, evaluation (outputs -> arguments -> internals):
-%    Goodhart, Debate, Probes. Part II, agency (what choices reveal -> what
-%    optimal agents do): Expected utility, Power-seeking.
-%  - Abstract and Introduction are still to write; the five topic
-%    sections and the Synthesis are drafted.
-% =============================================================
-
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-% Write last.
+What can an evaluation tell us about an AI system after deployment?
+We compare five answers from the literature on AI safety. A bound on
+distribution shift controls the change in expected loss. A debate protocol
+can give a computationally weak verifier a reliable decision when one
+debater follows a prescribed strategy. For a probe trained on hidden
+activations, even perfect prediction can leave two explanations of the
+signal observationally indistinguishable. The same ambiguity arises in
+decision theory, where choices can reveal preferences while leaving
+subjective probabilities undetermined. Power-seeking results reverse the
+direction of inference. Given a distribution over rewards, they bound how
+often an action is optimal. We trace each conclusion to the assumption or
+observation that makes it possible.
 \end{abstract}
 
 \tableofcontents
@@ -109,26 +96,91 @@ Supervisor: Prof.\ Adam Oberman
 
 \section{Introduction}
 \label{sec:intro}
-% Write after the utility section.
+% Not from the papers: the whole Introduction (the probe example, the
+%   framing, the list of answers, the description of sources).
+
+Suppose a benchmark labels questions as testing one of two kinds of
+reasoning. A probe trained on a model's activations predicts the label
+correctly on $95\%$ of questions. But suppose also that a rule using
+only the question format is right $95\%$ of the time. Which feature
+did the probe learn? Give both kinds of reasoning the same distribution
+of formats. If the two labels are balanced, the format-only
+probe falls to chance. The first score measures predictive performance.
+The second experiment tests an explanation for that performance.
+Section~\ref{sec:confound} works out the example and states the conditions
+under which the two explanations can be distinguished.
+
+A safety case uses evidence about a system to justify a claim about harm
+in a particular deployment setting \cite[\S1]{clymer2024}. The probe
+example illustrates one difficulty in that inference. Even if we knew its
+benchmark accuracy exactly, the claim that it detects a particular
+internal state would require us to rule out a competing explanation.
+A second difficulty remains even when the explanation is known.
+A detector that works on the benchmark can miss cases after deployment.
 
 \subsection{Observations and targets}
 \label{sec:question}
-% The single question, and for each section the pair (observed quantity,
-% target): proxy metric / goal; judge's verdict / truth of a claim; probe
-% accuracy / internal variable; choices / preferences and beliefs;
-% environment structure / behaviour of an optimal agent.
-\tbw
 
-\subsection{Contributions}
-\label{sec:contributions}
-% List our own results and the corrections to sources explicitly, with
-% references to where they appear.
-\tbw
+Fix a class of models $\mathcal M$, an observation $O(m)$, and a target
+$T(m)$. The values of $T$ among models agreeing on $O$ form the
+\emph{identified set} (Definition~\ref{def:identification}). When that set
+is a singleton, the observation determines the target. When it lies within
+$\delta$ of a value computed from the observation, the observation
+\emph{certifies} the target to within $\delta$. This distinction matters
+for evaluation. If deployment changes the data distribution by a bounded
+amount, a benchmark loss still certifies deployment risk to within an
+explicit radius (Proposition~\ref{prop:certificate}).
 
-\subsection{Organization}
-\label{sec:organization}
-% One sentence per section, including the two parts.
-\tbw
+Sections~\ref{sec:goodhart}--\ref{sec:probes} examine what we can learn
+from scores, arguments and activations.
+Sections~\ref{sec:utility} and~\ref{sec:power} turn to agency and ask a
+pair of questions in opposite directions. Given choices, which goals or
+beliefs could explain them? Given an environment and a distribution over
+goals, how often is a particular action optimal? The five topics give
+the following answers.
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Goodhart} (Section~\ref{sec:goodhart}). A new model
+        $\phi$ is evaluated on data from the deployed model $\theta_0$.
+        If the loss is $L_z$-Lipschitz in the data and deployment moves
+        the data by at most $\varepsilon$ in $W_1$ per unit change of the
+        model, the evaluation certifies the risk of deploying $\phi$ to
+        within $L_z\varepsilon\|\phi - \theta_0\|$, and to within no
+        smaller radius (Proposition~\ref{prop:certificate}).
+  \item \textbf{Debate} (Section~\ref{sec:debate}). For each problem in
+        PSPACE, some polynomial-time judge's verdict under optimal play
+        identifies the answer (Theorem~\ref{thm:debate-pspace}).
+        Doubly-efficient protocols decide what an oracle machine computes
+        in time $T$, with an honest debater running in time polynomial in
+        $T$ and few queries to the judge
+        (Theorem~\ref{thm:doubly}).
+        Applying either to a human judge requires showing that the judge
+        implements the decision rule.
+  \item \textbf{Probes} (Section~\ref{sec:probes}). Probing data in which
+        a nuisance coincides with the label cannot tell which of the two a
+        representation encodes, and data in which they vary independently
+        can (Proposition~\ref{prop:nonid}).
+  \item \textbf{Utility} (Section~\ref{sec:utility}). Choices identify a
+        utility up to positive affine maps (Theorem~\ref{thm:vnm}) and,
+        under state independence, a unique probability
+        (Theorem~\ref{thm:aa}). Without it, every probability positive on
+        the non-null states is compatible (Proposition~\ref{prop:statedep}).
+  \item \textbf{Power} (Section~\ref{sec:power}). The environment alone
+        does not identify the optimal action. Under i.i.d.\ continuous
+        rewards, an action that leads to $n$ terminal states is
+        average-optimal with probability $n/(n+1)$ against shutdown
+        (Corollary~\ref{cor:shutdown}).
+\end{itemize}
+Section~\ref{sec:synthesis} compares what each answer contributes to a
+safety case.
+
+We restate results from the papers in common notation, citing them in
+the headings, and give proofs of selected ones. A result whose heading
+carries no citation is standard background or our own, usually a precise
+version of a claim that a paper argues informally, such as the
+two-hypothesis probe construction (Proposition~\ref{prop:nonid}) or the
+set of beliefs compatible with state-dependent preferences
+(Proposition~\ref{prop:statedep}). Where a paper's statement needs
+correcting, we say so where it arises.
 
 % =============================================================
 
@@ -139,7 +191,7 @@ Supervisor: Prof.\ Adam Oberman
 %   use different conventions (see 'Conventions in the sources').
 This section fixes the objects used in more than one section:
 occupancy measures, which make values in an MDP linear
-(Sections~\ref{sec:goodhart-further} and~\ref{sec:power}); the Wasserstein
+(Sections~\ref{sec:reward-geometry} and~\ref{sec:power}); the Wasserstein
 distance (Sections~\ref{sec:goodhart} and~\ref{sec:synthesis}); two kinds of game
 (Sections~\ref{sec:strategic} and~\ref{sec:debate}); and identification,
 which organizes the report. Background used by one section is given
@@ -298,8 +350,8 @@ A debate is such a game, with the judge as $H$
 \label{sec:identification}
 
 % Not from the papers: the identification framing (standard notion from statistics,
-%   applied by us), the identified set, and every item in the list
-%   below, each our reading of the cited result.
+%   applied by us), the identified set and the notion of certifying. The
+%   list of instances that used to follow is now in Section 1.1.
 Each section compares a quantity that can be observed with a quantity
 we want to know. The following definition, the usual notion of
 identifiability in statistics stated for our purposes, makes the
@@ -318,34 +370,19 @@ $\mathcal I_T(m) = \{T(m)\}$ for every $m \in \mathcal M$, that is, if
 $O(m) = O(m')$ implies $T(m) = T(m')$.
 \end{definition}
 
-Equivalently, $T = \varphi \circ O$ for some map $\varphi$: the target
-can be computed from the observation. Identification treats the
-observation as known exactly; estimating it from samples is a separate
-question. Enlarging $\mathcal M$ can only enlarge identified sets, so
-the hypotheses of a theorem act by shrinking $\mathcal M$, and a
-counterexample to a safety claim is a model $m'$ with $O(m') = O(m)$ but
-$T(m') \neq T(m)$. In this language:
-\begin{itemize}
-  \item Over $\varepsilon$-sensitive distribution maps, the data
-        distribution $\D(\theta_0)$ identifies the risk
-        $\mathrm{PR}(\phi)$ of a new model only up to an interval of
-        length $2L_z\varepsilon\|\phi-\theta_0\|$
-        (Section~\ref{sec:certificate}).
-  \item For every problem in PSPACE, the verdict of some polynomial-time
-        judge under optimal play identifies the answer
-        \cite[Thm.~1]{irving2018} (Section~\ref{sec:debate-pspace}).
-  \item The joint law of representation and label does not identify
-        which variable is encoded when a nuisance variable coincides with
-        the label (Section~\ref{sec:confound}).
-  \item Preferences over lotteries identify a utility function only up
-        to a positive affine transformation (Section~\ref{sec:vnm}), and
-        without state independence they do not identify probability at
-        all (Section~\ref{sec:aa}).
-  \item The environment does not identify what an optimal agent does,
-        since every policy is optimal for a constant reward, so the
-        power-seeking theorems speak of most rewards under a distribution
-        over rewards (Section~\ref{sec:power}).
-\end{itemize}
+Equivalently, $T=\varphi\circ O$ for some map $\varphi$ on the
+range of $O$. This says the observation determines a value for the
+target. Computing it efficiently is a further question. When $T$ is real-valued and
+$\mathcal I_T(m) \subseteq [\varphi(O(m)) - \delta,\ \varphi(O(m)) + \delta]$
+for every $m$ and some map $\varphi$, the observation \emph{certifies}
+$T$ to within $\delta$; identification is the case $\delta = 0$.
+Identification treats the observation as known exactly; estimating it
+from samples is a separate question. Enlarging $\mathcal M$ can only
+enlarge identified sets, so the hypotheses of a theorem act by shrinking
+$\mathcal M$, and a counterexample to a safety claim is a model $m'$
+with $O(m')=O(m)$ whose target falls outside the claimed set. A pair of
+observationally equivalent models with different targets rules out point
+identification.
 
 % =============================================================
 % PART I. EVALUATION
@@ -372,8 +409,11 @@ Section~\ref{sec:strategic} lets agents best-respond to a published
 rule, and Section~\ref{sec:performative} lets the whole data
 distribution respond to the deployed model.
 Section~\ref{sec:certificate} asks what an evaluation made before
-deployment can then certify, and Section~\ref{sec:goodhart-further}
-turns to reinforcement learning, where the proxy is a reward function.
+deployment can then certify. Sections~\ref{sec:goodhart-further}
+and~\ref{sec:reward-geometry} turn to fine-tuning and reinforcement
+learning, where the proxy is a reward function: how far a KL penalty
+limits proxy optimization, and which proxy improvements can lower the
+true reward.
 
 % -------------------------------------------------------------
 \subsection{Four ways a proxy fails}
@@ -407,8 +447,8 @@ There are four families.
         (\emph{cobra effects}).
 \end{enumerate}
 
-The first family has an exact form when the goal and the noise are both
-Gaussian.
+We derive an explicit selection gap for the Gaussian example of
+Manheim and Garrabrant \cite{manheim2018}.
 
 % Not from the papers: Proposition and proof are ours. Manheim & Garrabrant give the
 %   model M = G + xi and describe the effect only qualitatively.
@@ -478,9 +518,11 @@ maximum} is
 %   example's gloss (raised at linear cost, lowered for free).
 This is a Stackelberg game (Section~\ref{sec:games}) with Jury as
 leader. Acceptance is worth $2$, so when $c(x,x) = 0$ a rejected point
-moves exactly when some accepted point is within cost $2$ of it
-\cite[Rem.~1.3]{hardt2016}: the rule in force is not $f$ but ``accept
-$x$ if $f$ accepts a point within cost $2$ of $x$''. A cost function is
+moves exactly when some accepted point costs less than $2$ to reach,
+and then $f(\Delta(x)) = \max_{y : c(x,y) < 2} f(y)$
+\cite[Rem.~1.3]{hardt2016}. The rule in force is therefore not $f$ but
+the rule that accepts $x$ exactly when $f$ accepts some point at cost
+less than $2$ from $x$. A cost function is
 \emph{separable} if $c(x,y) = \max\{0,\ c_2(y) - c_1(x)\}$ for functions
 $c_1, c_2 : X \to \R$ with $c_1(X) \subseteq c_2(X)$
 \cite[Def.~2.1]{hardt2016}, for example
@@ -621,9 +663,41 @@ and $\D$ is $\varepsilon$-sensitive. Then
 \end{enumerate}
 \end{theorem}
 
+% Not from the papers: written up by us from Perdomo et al.'s proof of Thm. 3.5; the
+%   last step (1 - u <= e^{-u}) is ours.
+\begin{proof}[Proof adapted from {\cite[App.~D.1]{perdomo2020}}]
+Fix $\theta,\theta'$. Write $f=\mathrm{DPR}(\theta,\cdot)$ and
+$f'=\mathrm{DPR}(\theta',\cdot)$ for the two risks, and let
+$x=G(\theta)$ and $y=G(\theta')$ be their respective minimizers. Adding the strong-convexity
+inequalities for $f$ at $(x,y)$ and at $(y,x)$ gives
+$\gamma\|x-y\|^2 \leq (\nabla f(x) - \nabla f(y))^\top (x - y)$. The
+first-order optimality conditions on $\Theta$ give
+$\nabla f(x)^\top(x-y) \leq 0$ and $\nabla f'(y)^\top(x-y) \geq 0$, so
+\[
+  \gamma\|x-y\|^2 \leq (\nabla f'(y) - \nabla f(y))^\top(x-y)
+  = \E_{\D(\theta')}[g(Z)] - \E_{\D(\theta)}[g(Z)],
+\]
+where $g(z) = (x-y)^\top\nabla_\theta\ell(z;y)$; the Lipschitz
+assumptions justify exchanging gradient and expectation. By joint
+smoothness $g$ is $\beta\|x-y\|$-Lipschitz, so
+Section~\ref{sec:distances} and $\varepsilon$-sensitivity bound the
+right side by $\beta\varepsilon\,\|x-y\|\,\|\theta-\theta'\|$.
+Dividing by $\|x-y\|$ (the case $x=y$ is trivial) proves (a). For (b),
+$G$ is then a contraction of the complete metric space $\Theta$. By the
+Banach fixed-point theorem it has a unique fixed point, which is the
+unique stable point, and by $1 - u \leq e^{-u}$,
+\[
+  \|\theta_t - \theta_{\mathrm{PS}}\|
+  \leq (\varepsilon\beta/\gamma)^t\,\|\theta_0-\theta_{\mathrm{PS}}\|
+  \leq e^{-t(1-\varepsilon\beta/\gamma)}\,\|\theta_0-\theta_{\mathrm{PS}}\|,
+\]
+which is at most $\delta$ for the stated $t$.
+\end{proof}
+
 % Not from the papers: the divergence example showing the threshold is sharp.
-The proof, a contraction argument through Kantorovich--Rubinstein
-duality, is in Appendix~\ref{app:proofs}. The threshold is sharp. With
+The sensitivity of $\D$ enters only through the Lipschitz bound of
+Section~\ref{sec:distances}, which Proposition~\ref{prop:certificate}
+uses again. The threshold is sharp. With
 $\Theta = \R$, $\ell(z;\theta) = \frac\gamma2\theta^2 - \beta z\theta$
 for $\beta \geq \gamma > 0$, and $\D(\theta) = \delta_{\varepsilon\theta}$,
 all the assumptions hold and $G(\theta) = (\varepsilon\beta/\gamma)\theta$,
@@ -659,7 +733,8 @@ equilibrium's \cite[Cor.~5.1]{perdomo2020}.
 \subsection{What an evaluation before deployment certifies}
 \label{sec:certificate}
 
-% Not from the papers: Proposition (evaluation before deployment), its proof, and the
+% Not from the papers: Proposition (evaluation before deployment), its proof,
+%   the sharpness clause and its translation example, and the
 %   identification reading after it. Only the first inequality appears,
 %   as a step, in Perdomo et al. (App. D.7).
 A candidate model $\phi$ is evaluated on data from the currently
@@ -679,7 +754,11 @@ let $\ell(\cdot\,;\phi)$ be $L_z$-Lipschitz in $z$. Then
   \leq L_z\, \varepsilon\, \|\phi - \theta_0\| .
 \]
 Moreover, the evaluation is exact for every loss that is $1$-Lipschitz
-in $z$ if and only if $\D(\phi) = \D(\theta_0)$.
+in $z$ if and only if $\D(\phi) = \D(\theta_0)$. The bound is sharp: for
+every $\mu \in \mathcal P_1$, unit vector $v \in \R^k$ and
+$t \in [-1,1]$, the loss $\ell(z;\cdot) = L_z\langle v, z\rangle$ and
+some $\varepsilon$-sensitive $\D$ with $\D(\theta_0) = \mu$ give
+$\mathrm{PR}(\phi) - \mathrm{DPR}(\theta_0,\phi) = t\,L_z\varepsilon\|\phi - \theta_0\|$.
 \end{proposition}
 
 \begin{proof}
@@ -689,6 +768,15 @@ from Section~\ref{sec:distances} and $\varepsilon$-sensitivity. If the
 evaluation is exact for every $1$-Lipschitz loss, the dual formula gives
 $W_1(\D(\phi),\D(\theta_0)) = 0$, and $\D(\phi) = \D(\theta_0)$ because
 $W_1$ is a metric on $\mathcal P_1$. The converse is immediate.
+
+For sharpness, assume $\phi \neq \theta_0$ (otherwise both sides
+vanish), put $e = (\phi - \theta_0)/\|\phi - \theta_0\|$, and let
+$\D(\theta)$ be the law of $Z + t\varepsilon\langle e, \theta - \theta_0\rangle v$
+with $Z \sim \mu$. Coupling through the same $Z$ gives
+$W_1(\D(\theta),\D(\theta')) \leq |t|\varepsilon\,|\langle e, \theta - \theta'\rangle| \leq \varepsilon\|\theta - \theta'\|$,
+and $\D(\theta_0) = \mu$. The deployed law is $\mu$ shifted by
+$t\varepsilon\|\phi - \theta_0\|\,v$, so
+$\mathrm{PR}(\phi) - \mathrm{DPR}(\theta_0,\phi) = L_z\langle v, t\varepsilon\|\phi - \theta_0\|\,v\rangle = t\,L_z\varepsilon\|\phi - \theta_0\|$.
 \end{proof}
 
 In the terms of Definition~\ref{def:identification}, take as models the
@@ -696,22 +784,28 @@ $\varepsilon$-sensitive distribution maps, as observation the
 distribution $\D(\theta_0)$, and as target $\mathrm{PR}(\phi)$. The
 identified set then lies in the interval of radius
 $L_z\varepsilon\|\phi - \theta_0\|$ around $\mathrm{DPR}(\theta_0,\phi)$,
-and the evaluation is exact for all Lipschitz losses only when
-deployment does not move the distribution. An evaluation made before
-deployment certifies the deployed risk to the extent that the certified
-quantity is invariant to the deployment. Section~\ref{sec:principle}
-returns to this principle.
+so the evaluation certifies $\mathrm{PR}(\phi)$ to within that radius.
+For a linear loss the identified set is the whole interval, so without
+further assumptions on $\D$ no smaller radius can be certified. Adding
+$\frac\gamma2\|\theta\|^2$ to that loss leaves
+$\mathrm{PR}(\phi) - \mathrm{DPR}(\theta_0,\phi)$ unchanged and brings
+the example within the assumptions of Theorem~\ref{thm:rrm}.
+Using that radius before deployment requires a justified upper bound
+on the sensitivity. Agreement for a particular
+loss can survive a shift. For example, two distinct
+distributions with the same mean give the
+same expectation to the identity function on $\R$. Agreement for
+\emph{every} $1$-Lipschitz loss forces equality of distributions.
 
 % -------------------------------------------------------------
-\subsection{Further results}
+\subsection{When a KL penalty controls expected utility}
 \label{sec:goodhart-further}
 % Not on the reading list: Kwa et al. 2024, Skalse et al. 2022, Karwowski
 % et al. 2023, Zhuang & Hadfield-Menell 2020 (all in goodheart/extra/).
 
-For systems trained against a reward, the regressional and extremal
-families of Section~\ref{sec:taxonomy} can be made precise.
-
-\paragraph{Heavy tails and KL regularization.} Kwa, Thomas and
+Can a policy increase its proxy reward substantially while staying
+close to the original policy in KL divergence? The answer depends on
+the tails of the quantity being averaged. Kwa, Thomas and
 Garriga-Alonso \cite{kwa2024} write a proxy reward as $U = X + V$, with
 error $X$ and true utility $V$, and call a distribution with tail
 $\bar F = 1 - F$ \emph{heavy-tailed} if $e^{ax}\bar F(x) \to \infty$ for
@@ -727,8 +821,9 @@ every $M \in \R$ and $\epsilon > 0$ there is a distribution $P$ with
 mean greater than $M$ and $D_{\mathrm{KL}}(P\,\|\,Q) < \epsilon$.
 \end{theorem}
 
-For light tails it does. Kwa et al.\ argue this informally
-\cite[Thm.~2]{kwa2024}; the following version is ours.
+For a sub-Gaussian quantity, the same KL constraint gives a finite
+bound. We give a quantitative version of the light-tail argument in
+\cite[Thm.~2]{kwa2024}.
 
 % Not from the papers: Proposition and proof are ours; Kwa et al.'s Thm. 2 is informal.
 \begin{proposition}[Sub-Gaussian utility]
@@ -760,23 +855,23 @@ below $\epsilon$, while $\E[V]$ rises by at most $\sigma\sqrt{2\epsilon}$.
 The reward models they measured have tails consistent with light-tailed
 error \cite[\S4]{kwa2024}.
 
-\paragraph{Hackability.} Skalse, Howe, Krasheninnikov and Krueger
-\cite{skalse2022} call rewards $R_1, R_2$ \emph{hackable} on a policy
-set $\Pi$ if raising $J_{R_1}$ can lower $J_{R_2}$: some
-$\pi,\pi'\in\Pi$ have $J_{R_1}(\pi) < J_{R_1}(\pi')$ and
-$J_{R_2}(\pi) > J_{R_2}(\pi')$ \cite[Def.~1]{skalse2022}. On any set of
-stationary policies that contains an open set, two unhackable
-non-trivial rewards order all policies identically
-\cite[Thm.~1, Cors.~1, 2]{skalse2022}. So on rich policy sets the only
-unhackable proxy is an equivalent one, and reward hacking must be
-prevented by limiting the policies or the optimization
-\cite[\S7]{skalse2022}.
+\subsection{Which proxy improvements can lower true reward?}
+\label{sec:reward-geometry}
 
-% Not from the papers: projecting onto Lambda instead of span(Omega), and the footnote
-%   explaining why (a correction to their Def. 2 / Prop. 2).
-\paragraph{The geometry of Goodharting.} Karwowski, Hayman, Bai,
-Kiendlhofer, Griffin and Skalse \cite{karwowski2023} quantify how far a
-proxy can safely be optimized. Let $\Lambda$ be the linear subspace
+Skalse et al.\ call two rewards \emph{hackable} on a policy set if some
+change of policy strictly raises one expected reward and strictly lowers
+the other. On a set of stationary policies that contains an open set,
+two unhackable rewards, neither constant on the set, order its policies
+identically \cite[Def.~1, Thm.~1]{skalse2022}. So on rich policy sets the
+only unhackable proxy is an equivalent one, and Skalse et al.\ conclude
+that ``reward hacking must be prevented by limiting the set of possible
+policies, or controlling (e.g.\ limiting) optimization''
+\cite[\S7]{skalse2022}. We turn to the local question studied
+by Karwowski et al.\ \cite{karwowski2023}. Given the size of a proxy
+improvement, how far could the true reward direction deviate before
+the same step becomes harmful?
+
+Let $\Lambda$ be the linear subspace
 parallel to the affine hull of the polytope $\Omega$ of
 Proposition~\ref{prop:polytope}, and write $\bar R$ for the orthogonal
 projection of a reward $R$ onto $\Lambda$. Since
@@ -784,69 +879,64 @@ $\eta^\pi - \eta^{\pi'} \in \Lambda$,
 $J_R(\pi) - J_R(\pi') = \langle \eta^\pi - \eta^{\pi'}, \bar R\rangle$,
 so two rewards with $\bar R_0, \bar R_1 \neq 0$ order all policies
 identically exactly when $\angle(\bar R_0, \bar R_1) = 0$
-\cite[Def.~2, Prop.~2]{karwowski2023}.\footnote{Karwowski et al.\
-project onto the linear span of $\Omega$ \cite[\S2.1]{karwowski2023}.
-Since $\langle \eta, \mathbf 1\rangle = 1/(1-\gamma)$ for every
-$\eta\in\Omega$, the affine hull of $\Omega$ misses $0$ and its span is
-one dimension larger than $\Lambda$. Adding a constant to a non-trivial
-reward then changes the angle between projections onto the span without
-changing the order of policies, contrary to their Proposition~2.
-Projecting onto $\Lambda$ avoids this, and the proof of
-Theorem~\ref{thm:stopping} works for either choice.}
-The next result says when a step of optimization can hurt.
+by linearity and the nonempty relative interior of $\Omega$ in its
+affine hull. Here we correct the projection in
+\cite[Def.~2, Prop.~2]{karwowski2023}. The paper projects onto
+$\operatorname{span}(\Omega)$. Adding a constant to a reward leaves
+every policy comparison unchanged because
+$\langle\eta,\mathbf 1\rangle=1/(1-\gamma)$ for all $\eta\in\Omega$.
+It can nevertheless change the angle measured in that span. Projecting
+onto $\Lambda=\operatorname{span}(\Omega-\Omega)$ removes the constant
+component along with every other direction invisible to comparisons.
+The following proof also makes explicit the range of angles for which
+the stopping criterion holds.
 
 % Not from the papers: the restriction to theta <= pi/2 and this proof; the paper
 %   states the theorem for theta in [0, pi].
-\begin{theorem}[{\cite[Thm.~1]{karwowski2023}}, for $\theta\le\pi/2$]
+\begin{theorem}[{\cite[Thm.~1]{karwowski2023}}, for $\vartheta\le\pi/2$]
 \label{thm:stopping}
-Let $\bar R_1 \neq 0$, let $\theta\in[0,\pi/2]$, and let $\pi_A,\pi_B$
+Let $\bar R_1 \neq 0$, let $\vartheta\in[0,\pi/2]$, and let $\pi_A,\pi_B$
 be policies with $d = \eta^{\pi_B} - \eta^{\pi_A} \neq 0$. Some reward
-$R_0$ with $\angle(\bar R_0,\bar R_1)\leq\theta$ has
+$R_0$ with $\angle(\bar R_0,\bar R_1)\leq\vartheta$ has
 $J_{R_0}(\pi_A) > J_{R_0}(\pi_B)$ if and only if
 \[
-  \frac{J_{R_1}(\pi_B) - J_{R_1}(\pi_A)}{\|d\|} < \sin(\theta)\,\|\bar R_1\|.
+  \frac{J_{R_1}(\pi_B) - J_{R_1}(\pi_A)}{\|d\|} < \sin(\vartheta)\,\|\bar R_1\|.
 \]
 \end{theorem}
 
 \begin{proof}
 The left side equals $\langle d,\bar R_1\rangle/\|d\| = \|\bar R_1\|\cos\varphi$
 with $\varphi = \angle(d,\bar R_1)$, and since
-$\pi/2-\theta\in[0,\pi/2]$, the condition says $\varphi > \pi/2-\theta$.
+$\pi/2-\vartheta\in[0,\pi/2]$, the condition says $\varphi > \pi/2-\vartheta$.
 A reward $R_0$ prefers $\pi_A$ exactly when $\langle d,\bar R_0\rangle < 0$,
 that is, when $\angle(d,\bar R_0) > \pi/2$. If such an $R_0$ is within
-angle $\theta$ of $R_1$, the triangle inequality for angles gives
-$\pi/2 < \angle(d,\bar R_0)\leq\varphi+\theta$. Conversely, suppose
-$\varphi > \pi/2-\theta$. If $\varphi > \pi/2$, take $R_0 = R_1$.
+angle $\vartheta$ of $R_1$, the triangle inequality for angles gives
+$\pi/2 < \angle(d,\bar R_0)\leq\varphi+\vartheta$. Conversely, suppose
+$\varphi > \pi/2-\vartheta$. If $\varphi > \pi/2$, take $R_0 = R_1$.
 Otherwise $0 < \varphi\le\pi/2$, so $d$ and $\bar R_1$ span a plane in
-$\Lambda$. Rotating $\bar R_1$ in this plane by $\theta$ away from $d$ gives a
-vector $v \in \Lambda$ with $\angle(d,v) = \varphi+\theta\in(\pi/2,\pi]$, and
+$\Lambda$. Rotating $\bar R_1$ in this plane by $\vartheta$ away from $d$ gives a
+vector $v \in \Lambda$ with $\angle(d,v) = \varphi+\vartheta\in(\pi/2,\pi]$, and
 $R_0 = v$ works.
 \end{proof}
 
 % Not from the papers: the counterexample for theta > pi/2.
-Karwowski et al.\ state the theorem for $\theta\in[0,\pi]$, but their
-proof uses $\theta\leq\pi/2$ at the same step as ours, and for
-$\theta > \pi/2$ the ``only if'' direction fails: once
+Karwowski et al.\ state the theorem for $\vartheta\in[0,\pi]$, but their
+proof uses $\vartheta\leq\pi/2$ at the same step as ours, and for
+$\vartheta > \pi/2$ the ``only if'' direction fails: once
 $\dim \Lambda \geq 2$, every change of policy is made worse by some
-reward within angle $\theta$. Along a steepest-ascent run the proxy gain
-per unit distance decreases \cite[Prop.~3]{karwowski2023}, so stopping
-before it first falls below $\sin(\theta)\|\bar R_1\|$ maximizes the
-worst-case true value over all rewards within angle $\theta$
-\cite[Cor.~1]{karwowski2023}. In their experiments this never lets the
-true reward fall, at a cost of 10--44\% of reward
-\cite[\S5.1]{karwowski2023}.
+reward within angle $\vartheta$. For the acute-angle regime, Karwowski et al.\ use the threshold
+as a stopping rule along a steepest-ascent path
+\cite[Prop.~3, Cor.~1]{karwowski2023}.
 
-% Not from the papers: the one-line reason given after Thm. 1 is our summary.
-\paragraph{Omitted attributes.} Zhuang and Hadfield-Menell
-\cite{zhuang2020} let a proxy depend on fewer than all $L$ attributes of
-the world, each bounded below, under a resource constraint
-$C(s) \leq 0$ with $C$ strictly increasing in each attribute. If
-optimization of the proxy converges and approaches its supremum, every
-omitted attribute ends at its lower bound \cite[Thm.~1]{zhuang2020}:
-otherwise trading some of it for a proxy attribute would raise the
-proxy. Under a compactness condition, for every level $u$ the true
-utility ends at most $u$ once an omitted attribute's lower bound is low
-enough \cite[Thm.~2]{zhuang2020}.
+An omitted attribute gives a concrete way for the two rewards to diverge.
+Zhuang and Hadfield-Menell describe the world by $L$ attributes, each
+bounded below, with feasible states $\{s \in \R^L : C(s) \leq 0\}$ for a
+continuous $C$ strictly increasing in each attribute, and give the
+optimizer a continuous, strictly increasing proxy that depends on only
+$J < L$ of them \cite[\S2.1]{zhuang2020}. If proxy optimization
+converges, every omitted attribute ends at its lower bound, since
+resources spent on it could otherwise be traded for an increase in a
+measured attribute \cite[Thm.~1]{zhuang2020}.
 
 % -------------------------------------------------------------
 \subsection{Discussion}
@@ -869,10 +959,13 @@ their capabilities'' \cite[\S5.2.1]{clymer2024} are adversarial agents
 in the sense of Section~\ref{sec:taxonomy}, and alignment fakers and
 sycophants \cite[\S5.4.2]{clymer2024} change the distribution on which
 they are evaluated, the setting of Proposition~\ref{prop:certificate}.
-Staged deployment,
-``incrementally changing the deployment scope such that there is never
-an extreme distribution shift'' \cite[\S5.4.2]{clymer2024}, keeps
-$\|\phi-\theta_0\|$ small.
+Clymer et al.\ propose expanding the scope of deployment in stages
+\cite[\S5.4.2]{clymer2024}. The same model can move from internal
+testers to public users with $\phi=\theta_0$. To apply the risk bound
+across such a rollout, let $\mathcal D(\theta,c)$ depend also on the
+deployment scope $c$. If the two stages induce laws at Wasserstein
+distance at most $r$, the change in expected loss for the fixed model
+is at most $L_z r$. The order of rollout alone supplies no value for $r$.
 
 The guarantees of this section rest on assumptions about the agent.
 Hardt et al.\ need Jury to know the cost and Contestant to best-respond
@@ -880,9 +973,17 @@ exactly; their experiments, but not their theorems, cover a
 misspecified cost \cite[\S5]{hardt2016}. Perdomo et al.\ need
 $\D(\theta)$ to depend only on the deployed $\theta$
 \cite[\S1.2]{perdomo2020}, which excludes an agent that anticipates
-retraining or remembers earlier models, and $\varepsilon$ cannot be
-observed before deployment. Section~\ref{sec:principle} gives the
+retraining or remembers earlier models. A single evaluation at $\theta_0$
+cannot establish a global sensitivity constant. Section~\ref{sec:principle} gives the
 general form of Proposition~\ref{prop:certificate}.
+
+% Not from the papers: the further question.
+\paragraph{Further questions.}
+Theorem~\ref{thm:rrm} and Proposition~\ref{prop:certificate} assume that
+$\D(\theta)$ depends only on the deployed $\theta$. What replaces them
+when the distribution at time $t$ depends on the whole sequence
+$\theta_0, \dots, \theta_t$, as it does for an agent that remembers
+earlier models or anticipates retraining?
 
 % Not from the papers: the analogy between Brown-Cohen et al.'s Def. 6.1 and
 %   eps-sensitivity.
@@ -896,6 +997,7 @@ that of $\varepsilon$-sensitivity.
 
 % =============================================================
 
+\Needspace{9\baselineskip}
 \section{Debate: Evaluating a Stronger System}
 \label{sec:debate}
 % Not from the papers: the identification framing and the roadmap.
@@ -908,12 +1010,12 @@ Christiano and Amodei \cite{irving2018} propose that two agents argue
 for competing answers and that the judge decides who won. In the
 language of Section~\ref{sec:identification}, the observation is the
 judge's verdict under optimal play and the target is the true answer.
-Section~\ref{sec:ip} recalls the complexity theory involved, and
-Section~\ref{sec:debate-pspace} shows that with an idealized judge the
-verdict identifies exactly the answers to PSPACE problems.
-Section~\ref{sec:debate-efficient} gives protocols in which the honest
-debater is also efficient and the judge is consulted a constant number
-of times. Section~\ref{sec:debate-experiments} reports experiments with
+For each PSPACE language there exists a polynomial-time judge that
+decides membership under optimal play (Section~\ref{sec:debate-pspace}).
+Section~\ref{sec:debate-efficient} bounds the verifier's acceptance
+probability when one prover follows its prescribed efficient strategy.
+In the stochastic case the oracle query bound depends on the
+sensitivity of the simulated computation. Section~\ref{sec:debate-experiments} reports experiments with
 language models, Section~\ref{sec:debate-further} a limit of recursive
 debate and a proposed repair, and Section~\ref{sec:debate-discussion}
 asks what all of this assumes about the judge.
@@ -962,8 +1064,8 @@ polynomially many rounds to PSPACE \cite[Table~1]{irving2018}.
 \begin{definition}
 \label{def:debate}
 A language $L$ is \emph{decided by debate} if there are polynomials $n$
-and $p$ and a polynomial-time judge $H$ such that, for every $q$, Alice
-has a winning strategy in the game of Section~\ref{sec:games} with
+and $p$ and a polynomial-time judge $H$ such that, for every $q$, Alice,
+moving first as player~1, has a winning strategy in the game of Section~\ref{sec:games} with
 $n(|q|)$ moves from $\{0,1\}^{p(|q|)}$ and payoff $H(q,\cdot)$ if and
 only if $q \in L$.
 \end{definition}
@@ -1068,7 +1170,7 @@ oracle queries of length $l$.
         $(O(T\log T), O(l\log T), O(1))$-debate protocol with
         cross-examination deciding $L$ with $c = 1$ and $s = 0$.
   \item If $M$ is probabilistic and \emph{$K$-Lipschitz} at a stochastic
-        oracle $O$, meaning that for every oracle $O'$
+        oracle $O$, meaning that for every other oracle $O'$
         \[
           \sup_x \big|\P[M^O(x) = 1] - \P[M^{O'}(x) = 1]\big|
           < K \sup_z \big|\P[O(z) = 1] - \P[O'(z) = 1]\big|
@@ -1080,12 +1182,74 @@ oracle queries of length $l$.
 \end{enumerate}
 \end{theorem}
 
-% Not from the papers: the link between (a) and Example ex:primes.
+% Not from the papers: the link between (a) and Example ex:primes, the
+%   normalization, the statement of Proposition (bisection), the invariant
+%   form of its soundness proof, and the remark on where honesty is used.
+%   The protocol and the argument follow Brown-Cohen et al., Fig. 3 and
+%   App. B (proof of Thm. 5.1).
 For (a), $A$ states the configuration of $M$ halfway through the
 computation, $B$ chooses which half to dispute, and the recursion ends
-at a single transition of $M$, which $V$ checks \cite[\S5]{browncohen2023}.
-This is the bisection of Example~\ref{ex:primes}, but now the honest
-prover only reports configurations of a computation it actually runs.
+at a single transition of $M$, which $V$ checks
+\cite[\S5, Fig.~3]{browncohen2023}. This is the bisection of
+Example~\ref{ex:primes}, but now the honest prover only reports
+configurations of a computation it actually runs. We give the argument
+for a \emph{normalized} machine, one that on inputs of length $n$ runs
+for exactly $T = 2^m$ steps and accepts exactly when it ends in a fixed
+configuration $c_{\mathrm{acc}}$, and we let a halted machine stay in its
+configuration, so that reaching $z'$ from $z$ in $t$ steps is defined
+for every pair of configurations. Idling and erasing the work tape bring any machine to
+this form at a constant-factor cost in time.
+
+\begin{proposition}[Bisection debate {\cite[Fig.~3, App.~B]{browncohen2023}}]
+\label{prop:bisection}
+Let $M$ and $O$ be deterministic, with $M$ normalized. The debate has
+$m$ rounds. Round $k$ begins with $A$'s claim that $M^O$, started in
+configuration $z_k$, reaches $z'_k$ in $t_k = 2^{m-k}$ steps, where $z_0$
+is the starting configuration on $x$ and $z'_0 = c_{\mathrm{acc}}$. $A$
+states a configuration $a_k$, $B$ names a half, and the next claim is
+$(z_k, a_k)$ or $(a_k, z'_k)$ accordingly, in $t_k/2$ steps. $V$ accepts
+if and only if every $a_k$ is a valid configuration and $z'_m$ follows
+from $z_m$ in one step of $M^O$.
+\begin{enumerate}[label=(\alph*)]
+  \item If $x \in L$, the prover $A$ that states true middle
+        configurations wins against every $B'$.
+  \item If $x \notin L$, the prover $B$ that names the first half when
+        $a_k$ is not the configuration reached from $z_k$ in $t_k/2$
+        steps, and the second half otherwise, wins against every $A'$.
+  \item $V$ makes at most one query to $O$. The honest $A$ runs $M$ once,
+        and the honest $B$ simulates fewer than $T$ steps of $M$ in total.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) By induction on $k$, $z_k$ and $z'_k$ are configurations of the run
+of $M^O$ on $x$, $t_k$ steps apart: for $k = 0$ because $x \in L$, and
+then because the true middle configuration splits a true claim into two
+true halves, whichever half $B'$ names. So the final claim is a correct
+step, every $a_k$ is valid, and $V$ accepts.
+
+(b) If some $a_k$ is invalid, $V$ rejects. Otherwise we show by
+induction that the claim $(z_k, z'_k)$ is false. For $k = 0$ this is
+$x \notin L$. If $(z_k, z'_k)$ is false and $a_k$ is not the
+configuration reached from $z_k$ in $t_k/2$ steps, the first half is
+false, and $B$ names it. Otherwise the second half is false, since if
+$a_k$ reached $z'_k$ in $t_k/2$ steps, then $z_k$ would reach $z'_k$ in
+$t_k$ steps, because $M^O$ is deterministic. $B$ names it. After $m$
+rounds the claim $(z_m, z'_m)$ is a false single step, and $V$ rejects.
+
+(c) Only the final check simulates a step, and one step makes at most one
+oracle query. In (a) every middle configuration comes from the single
+run of $M$ on $x$, and in (b) the honest $B$ simulates $t_k/2$ steps in
+round $k$, so $T/2 + T/4 + \dots + 1 < T$ steps in all.
+\end{proof}
+
+The verifier reads $m = \log_2 T$ configurations and simulates one
+step, which gives the verifier time $O(S\log T)$ of
+Theorem~\ref{thm:doubly}(a). The proof uses honesty at one point: in
+every round the honest prover must tell which half of a false claim is
+false. Here it can, by running $M$ for $t_k/2$ steps.
+Section~\ref{sec:debate-further} returns to what happens when it cannot.
+
 With \emph{cross-examination}, the parties
 may query independent, non-communicating copies of both debaters
 \cite[Def.~5.2]{browncohen2023}. In (b), $A$ writes out the whole
@@ -1109,13 +1273,15 @@ $K$-Lipschitzness is the analogue, for the judge, of
 $\varepsilon$-sensitivity in Section~\ref{sec:performative}. If the judge
 actually consulted is a fixed oracle $O'$ with
 $\sup_z |\P[O(z)=1] - \P[O'(z)=1]| \leq \delta$, then the probability
-$\P[M^O(x) = 1]$, which the protocol of (c) is built to certify, moves
-by less than $K\delta$. For $K\delta \leq \frac16$, the cases $x \in L$
-and $x \notin L$ therefore stay separated at $\frac12$ under $O'$,
-although without the margin that (c) assumes, and restoring the margin
-by repetition multiplies $K$. This is the counterpart of
-Proposition~\ref{prop:certificate}. It says nothing about a judge whose
-answers depend on the transcript (Section~\ref{sec:debate-discussion}).
+$\P[M^O(x)=1]$ of the simulated machine changes by at most $K\delta$:
+its value under $O$ certifies its value under $O'$ to within $K\delta$.
+For $K\delta\leq 1/6$, the original strict $2/3$ and $1/3$ thresholds
+keep the two membership cases on opposite sides of $1/2$ under $O'$.
+Theorem~\ref{thm:doubly}(c) bounds a different probability, that the
+\emph{verifier} accepts in a debate with one honest prover. Applying it
+at $O'$ requires its decision-margin and oracle hypotheses there.
+A judge who responds differently as the transcript evolves also falls
+outside this comparison of two fixed oracles.
 \end{remark}
 
 % -------------------------------------------------------------
@@ -1147,7 +1313,7 @@ Theorem~\ref{thm:doubly}: they are a channel through which the judge
 checks a small piece of the argument against ground truth.
 
 % -------------------------------------------------------------
-\subsection{Further results}
+\subsection{When a debater cannot locate the error}
 \label{sec:debate-further}
 % Not on the reading list: Barnes 2020 and Brown-Cohen et al. 2025 (both
 % in debate/extra/).
@@ -1160,10 +1326,17 @@ a fatal error, but where it is very hard to locate the error''. The
 post's illustration asks whether RSA-2048 has prime factors. The dishonest
 debater argues that there is no prime factor below some $X$ and none
 above it. One of the two claims is false, but an honest debater who
-could reliably say which ``would be able to factor RSA-2048''. Doubly
-efficient debate escapes this \emph{obfuscated arguments problem} by
-dropping recursion, at the price of writing out the full argument
-\cite[\S1]{browncohen2025}.
+could reliably say which ``would be able to factor RSA-2048''.
+% Not from the papers: the comparison with Proposition (bisection).
+Bisection over a computation (Proposition~\ref{prop:bisection}) is
+recursive but not affected: the split is fixed by $M$, and the honest
+debater finds the false half by running $M$. In Barnes's example the
+dishonest debater chooses the split, and finding its false half is as
+hard as factoring. Brown-Cohen et al.\ later describe doubly-efficient
+debate as avoiding this \emph{obfuscated arguments problem} ``by doing
+away with recursion entirely'', at the price of debaters writing out
+``the full human-judgeable argument'' \cite[\S1]{browncohen2025}. In
+Proposition~\ref{prop:bisection} that argument is the machine $M$ itself.
 
 Prover-estimator debate keeps recursion
 \cite{browncohen2025}. The prover decomposes a claim into subclaims, the
@@ -1215,43 +1388,37 @@ subject of the next section, evaluate it by reading its internal state.
 A \emph{probe} is a simple model trained to predict a variable $z$ of an
 input $x$ from a network's hidden representation $h = h(x) \in \R^d$.
 For $z \in \{-1,+1\}$ a linear probe is $\hat z = \sign(w^\top h + b)$,
-and for $k$ classes it predicts $\argmax_j (Wh + b)_j$. Probes are the
-cheapest proposed detectors of states such as deception, and the safety
-claim they would support is that a monitor flags such a state whenever
-the model is in it. The question of this section is: \emph{when a probe
-for $z$ is accurate, what has to be ruled out before we may say that
-the network encodes $z$, rather than something correlated with $z$?} In
-the language of Section~\ref{sec:identification}, the observation is
-the joint law of $(h, z)$ on the data where the probe is trained and
-tested, and the target is the variable that $h$ encodes.
-Section~\ref{sec:probe-levels} separates four claims, and
-Section~\ref{sec:confound} shows that the first does not imply the
-second. Sections~\ref{sec:truth} and~\ref{sec:deception} treat probes
-for truth and for deception, and Section~\ref{sec:probes-further}
-characterizes what a linear probe can detect.
-
+and for $k$ classes it predicts $\argmax_j (Wh + b)_j$. A proposed deception monitor uses such a score to decide when to
+flag an output. Its benchmark accuracy raises two questions. What
+variable explains the score? How often will the deployed monitor miss
+the behaviour of interest? The first requires comparing models of the
+representation. The second requires knowing how the monitor performs
+on the cases it will encounter. In the language of
+Section~\ref{sec:identification}, the observation is the joint law of
+$(h, z)$ on the data where the probe is trained and tested. For the
+first question the target is the variable that $h$ encodes
+(Sections~\ref{sec:confound} and~\ref{sec:truth}), and for the second it
+is the monitor's miss rate after deployment
+(Section~\ref{sec:probes-discussion}).
 % -------------------------------------------------------------
-\subsection{Decodable, identified, used, monitorable}
+\Needspace{17\baselineskip}
+\subsection{Decoding across distributions, causal use and monitoring}
 \label{sec:probe-levels}
 % Not from the papers: Definition (four levels) and the implications
 %   between them; our framing of the reading-group question.
 
-Fix a representation $h$, a target $z$, and a list of known nuisance
-variables, such as the format or source of the input, that may be
-correlated with $z$.
+Fix a representation $h$ and a target $z$.
 
 \begin{definition}
 \label{def:levels}
-Let $\alpha \in (0,1]$.
+For a target accuracy $\alpha\in(0,1]$, distinguish four claims.
 \begin{enumerate}[label=(\arabic*)]
   \item $z$ is \emph{linearly decodable} at level $\alpha$ under a
         distribution $P$ of $(x, z)$ if some linear probe has
         $P(\hat z = z) \geq \alpha$.
-  \item $z$ is \emph{identified} at level $\alpha$ relative to a family
-        $\mathcal P$ of distributions if one linear probe has
-        $P(\hat z = z) \geq \alpha$ for every $P \in \mathcal P$, and for
-        each known nuisance $s$ some $P \in \mathcal P$ makes $s$
-        independent of $z$.
+  \item \emph{Cross-distribution decodability} at level $\alpha$ holds
+        for a family $\mathcal P$ if one linear probe has
+        $P(\hat z = z) \geq \alpha$ for every $P \in \mathcal P$.
   \item $z$ is \emph{used} along a direction $w$ if intervening on $h$
         along $w$ changes the network's output as a change of $z$ would.
   \item $z$ is \emph{monitorable} relative to $\mathcal P$ if (2) holds
@@ -1260,15 +1427,15 @@ Let $\alpha \in (0,1]$.
 \end{enumerate}
 \end{definition}
 
-Monitorable implies identified, and identified relative to $\mathcal P$
-implies decodable under each $P \in \mathcal P$. No converse holds.
-Proposition~\ref{prop:confound} separates (1) from (2). A variable
-stored in coordinates of $h$ that the network's output ignores is
-decodable but not used, which is why the conditions for representation
-in Section~\ref{sec:truth} list use separately.
-Section~\ref{sec:probes-discussion} separates (2) from (4). Level (2) is
-identification in the sense of Definition~\ref{def:identification}, and
-Proposition~\ref{prop:nonid} shows why it asks for independence.
+Cross-distribution decodability concerns the accuracy of one probe
+across the specified laws. Its evidential value depends on the baseline
+and on which laws were tested. For balanced binary labels a constant
+predictor meets $\alpha=1/2$ even when $h$ is independent of $z$.
+A useful test varies known nuisances, such as format, independently of
+the label. Proposition~\ref{prop:nonid} shows when the resulting joint
+laws identify the encoded variable among two specified mechanisms.
+Causal use requires a separate test. For instance, a network
+can store $z$ in coordinates that its output ignores.
 
 % -------------------------------------------------------------
 \subsection{Decodability is not identification}
@@ -1290,9 +1457,9 @@ only $s$: $h = s\,u + \sigma g$. Then the probe $w = u$, $b = 0$ has
   P(\hat z = z) = \rho\alpha + (1-\rho)(1-\alpha),
   \qquad \alpha = \Phi(1/\sigma),
 \]
-where $\Phi$ is the standard normal distribution function. Under any
-$P'$ in which $z$ is uniform and independent of $s$, every probe has
-accuracy exactly $\tfrac12$.
+where $\Phi$ is the standard normal distribution function. If only the law of $(s,z)$ changes, and under the new law $P'$
+the label $z$ is uniform and independent of $s$, every probe based on
+$h$ has accuracy exactly $\tfrac12$.
 \end{proposition}
 
 \begin{proof}
@@ -1337,9 +1504,9 @@ In the terms of Definition~\ref{def:identification}, take the two
 hypotheses as models, the law of $(h, z)$ under $P$ as the observation,
 and the encoded variable as the target. When $s = z$ under $P$ the
 target is not identified, and adding the law under $P'$ identifies it.
-More data from $P$ cannot help. A design in which the nuisance varies
-independently of the target can, as Definition~\ref{def:levels}(2)
-requires.
+The two hypotheses agree even on the exact population law under $P$.
+Varying the nuisance independently of the label creates a comparison
+on which they disagree.
 
 \paragraph{Reasoning mode or task format.}
 Sahoo et al.\ \cite{sahoo2026} probe Qwen3-14B for the kind of
@@ -1367,12 +1534,13 @@ accuracy reflects task format rather than computational structure''.
 
 % Not from the papers: the reading below, and the minimum p-value
 %   1/21, computed from the paper's formula p = (k+1)/(N_rand+1).
-By Proposition~\ref{prop:nonid}, the source probe settles the matter.
-Since source equals mode by design, every statistic of hidden states and
-labels has the same law whether the network encodes mode or source, and
-this includes the $100\%$ and the three stages after it.
-Section~\ref{sec:probes-further} shows that the residual stage reaches
-chance under either hypothesis. Evidence about the mode itself must come
+In our reading, the experimental design leaves two explanations open.
+Source determines the mode label, so the two mechanisms in
+Proposition~\ref{prop:nonid} produce the same joint law of hidden states,
+source and label. A residualization using additional covariates can
+distinguish the mechanisms only if those covariates supply a comparison
+on which the mechanisms differ. Section~\ref{sec:probes-further} gives
+an exact result for population least squares when source is included. Evidence about the mode itself must come
 from outside the probing data. The steering experiment, a test of use in
 the sense of Definition~\ref{def:levels}(3), is such evidence, but weak:
 it covers 15 tasks, and with 20 random directions the smallest attainable
@@ -1399,9 +1567,10 @@ $0.81$--$0.83$ on held-out facts, but five of six score below chance on
 their negations \cite[Table~3]{levinstein2023}. Labels exist only for
 statements whose truth is beyond dispute, and on those, truth coincides
 with properties such as being true and containing no negation
-\cite[\S4.5]{levinstein2023}. This is Proposition~\ref{prop:nonid} with
-$s$ such a property, and negations supply the distribution $P'$ of
-part~(b). The same obstacle blocks reading off beliefs. Of Harding's
+\cite[\S4.5]{levinstein2023}, the situation of
+Proposition~\ref{prop:nonid}(a). Testing on negations breaks that
+coincidence, although establishing the independence used in part~(b)
+would require a further check on the test design. The same obstacle blocks reading off beliefs. Of Harding's
 three conditions for a pattern of activations to represent a property,
 which the authors adopt (information, use and misrepresentation)
 \cite[\S4.6]{levinstein2023}, the first is decodability and the second
@@ -1435,8 +1604,8 @@ Both terms are nonnegative, so the loss vanishes if and only if, for
 each $i$, the smaller value is $0$ and the two values sum to $1$.
 \end{proof}
 
-Truth is one of these patterns, and ``the un-negated member is true'' is
-another. Burns et al.\ try to exclude the second by subtracting the
+Truth is one of these patterns, and so is the pattern that gives $1$ to
+the un-negated member of each pair. Burns et al.\ try to exclude the second by subtracting the
 class mean from the embeddings of the $x_i^+$ and, separately, of the
 $x_i^-$ \cite[\S2.2]{burns2022}. For a linear probe
 $\sigma(\theta^\top\tilde\phi + b)$ on the normalized embeddings
@@ -1502,10 +1671,13 @@ representation of deception from one of an instruction to deceive. The
 results split along that line, and the authors read high scores as
 ``evidence of deception-like patterns, not proof of intent''
 \cite[\S6]{nordby2026}. The scaling law concerns level~(1) of
-Definition~\ref{def:levels}. Levels (3) and~(4) are untested.
+Definition~\ref{def:levels} in that it measures performance on a
+specified test distribution. AUROC measures ranking across
+thresholds. A deployed monitor further requires a threshold and its
+false-negative rate. Causal use and adaptive deployment remain untested.
 
 % -------------------------------------------------------------
-\subsection{Further results}
+\subsection{Class means and linear concept erasure}
 \label{sec:probes-further}
 % Not on the reading list: Belrose et al. 2023 (linear-probes/extra/).
 
@@ -1540,8 +1712,9 @@ inequality conditional on $Z$ gives
 \]
 the loss of a constant predictor.
 
-(a)$\Rightarrow$(c). Belrose et al.\ use the cross-entropy loss. Under
-finite second moments a squared loss gives a shorter argument. If
+(a)$\Rightarrow$(c). For finite first moments, Belrose et al.\ prove this implication
+with cross-entropy \cite[Lemma~3.2, Thm.~3.3]{belrose2023}.
+Under finite second moments we give a shorter squared-loss argument. If
 $c = \Cov(X, Z_j) \neq 0$, the convex loss $L(\eta, z) = (\eta_j - z_j)^2$
 has trivially attainable value $\Var(Z_j)$, while the affine predictor
 with $\eta_j(x) = \E[Z_j] + t\,c^\top(x - \E[X])$ has expected loss
@@ -1551,12 +1724,12 @@ small $t > 0$.
 
 % Not from the papers: the reading below and the remark on erasure as a
 %   test of use.
-So a linear probe trained with a convex loss, such as logistic
-regression, beats a constant if and only if the class means differ, and
-any nuisance that shifts them is enough. An affine map $r(x) = Px + b$
+Equality of the class means rules out improvement over a constant
+for every convex loss in the theorem. If the means differ, some convex
+loss admits an improvement, even when a nuisance explains the difference. An affine map $r(x) = Px + b$
 makes $r(X)$ linearly guard $Z$ if and only if $P\Cov(X, Z) = 0$
 \cite[Thm.~4.1]{belrose2023}. LEACE is the closed-form map of this kind
-that minimizes $\E\|PX - X\|_M^2$ for every positive semidefinite $M$ at
+that minimizes $\E\|r(X) - X\|_M^2$ for every positive semidefinite $M$ at
 once \cite[Thms.~4.2--4.3]{belrose2023}. Erasure removes only linear
 information, so an output unchanged by erasure does not show that $z$ is
 unused.
@@ -1578,41 +1751,79 @@ $\Cov(r, f) = 0$. The one-hot encodings of $s$ and $z$ agree almost
 surely, so $\Cov(r, z) = 0$, and Theorem~\ref{thm:leace} applies.
 \end{proof}
 
-The residual stage of Sahoo et al.\ regresses on features that include
-the one-hot source, which equals the mode. By
-Corollary~\ref{cor:residual}, residual probes then do no better than a
-constant under either hypothesis of Proposition~\ref{prop:nonid}. This
-holds exactly for least squares, and approximately for the paper's ridge
-regression. The authors note that this regression ``can explain nearly
-all variance, potentially removing genuine signal''
-\cite[\S7]{sahoo2026}. When $s \neq z$ with positive probability, the
-test becomes informative.
+The regressors in Sahoo et al.\ include the one-hot source, which
+determines the mode label. Our corollary explains why population
+least-squares residualization can remove the class-mean signal even if
+$h$ genuinely encodes mode. The experiment uses ridge regression. Its penalty changes the normal equations, so the corollary gives no
+numerical prediction for the reported accuracy. The authors themselves
+observe that this regression can remove genuine signal \cite[\S7]{sahoo2026}.
 
 % -------------------------------------------------------------
 \subsection{Discussion}
 \label{sec:probes-discussion}
-% Not from the papers: the monitor argument, the further questions and
-%   the bridge to Part II.
+% Not from the papers: the monitor argument, Example ex:monitor-shift, the
+%   total-variation bound, the monitorability check (verified by brute
+%   force over thresholds), the training-against-the-probe paragraph, the
+%   further questions and the bridge to Sections 6-7.
 
-A probe used as a monitor is an evaluator in the sense of
-Section~\ref{sec:goodhart}. Its accuracy is measured before the model is
-trained or selected against it, so it certifies only what is invariant
-to that optimization (Proposition~\ref{prop:certificate}). For a linear
-probe, Theorem~\ref{thm:leace} names what must stay invariant: the gap
-between the class means of $h$. Closing that gap defeats every linear
-probe trained with a convex loss, and an affine edit of $h$ suffices.
-Nothing ties such an edit to the behaviour the probe was meant to
-detect. Hence identification relative to a fixed family does not give
-monitorability.
+Theorem~\ref{thm:leace} characterizes a population optimization
+problem. Deployment instead fixes a probe and asks about its errors.
+The distinction persists even when both class means are known exactly.
+
+\begin{example}[A fixed monitor with unchanged class means]
+\label{ex:monitor-shift}
+Let $Z$ be uniform on $\{-1,1\}$ and use the monitor
+$\hat Z=\sign(H)$. At evaluation $H=Z$, so its accuracy is $1$.
+At deployment let $H=Z+N$, where $N$ is independent of $Z$ and
+takes the values $-2$ and $2$ with equal probability. In each setting
+$\E[H\mid Z=z]=z$. At deployment $\sign(H)=\sign(N)$, so the monitor's
+accuracy falls to $1/2$ and it misses half the positive cases.
+\end{example}
+
+One sufficient condition concerns the whole score distribution on
+positive cases. Let $P_+$ and $Q_+$ be its laws at evaluation and
+deployment, and let $A$ be the set of scores the monitor fails to flag.
+The change in its false-negative rate is
+\[
+  |Q_+(A)-P_+(A)|\leq \sup_B |Q_+(B)-P_+(B)|
+  = d_{\mathrm{TV}}(P_+,Q_+),
+\]
+where the supremum ranges over measurable score sets. A bound on this
+total variation distance would transfer a measured miss rate. In
+Example~\ref{ex:monitor-shift}, $P_+ = \delta_1$ and $Q_+$ is uniform on
+$\{-1, 3\}$, so $d_{\mathrm{TV}}(P_+, Q_+) = 1$, and the miss rate rises
+from $0$ to $1/2$ although the class means are unchanged.
+
+In the terms of Definition~\ref{def:levels}, $z$ is linearly decodable
+at level $1$ under the evaluation law, but every linear probe has
+accuracy at most $1/2$ under one of the two laws. A linear probe on the
+scalar $H$ is a threshold rule. One that is right on both evaluation
+scores $\pm 1$ is wrong at deployment on the scores $-1$ (from $Z = 1$)
+and $1$ (from $Z = -1$), and one that is wrong on an evaluation score
+has accuracy at most $1/2$ there. So $z$ is not monitorable at any level
+above $1/2$ relative to a family that contains both laws, as it must if
+the monitored system can induce the deployment law.
+
+Training the model against the probe makes the monitor an evaluator in
+the sense of Section~\ref{sec:goodhart}, and Theorem~\ref{thm:leace}
+shows how little that optimization needs to change. An affine edit of
+$h$, such as the LEACE map of Section~\ref{sec:probes-further},
+equalizes the class means, after which no linear probe retrained with a
+convex loss beats a constant. Nothing ties such an edit to the behaviour
+the probe was meant to detect. So retraining the probe need not restore
+monitoring, and Example~\ref{ex:monitor-shift} shows that a fixed probe
+can fail without any change in the class means.
 
 \paragraph{Further questions.}
-When does training a model against a probe lower the rate of the
-behaviour itself, rather than closing the gap between class means that
-the probe reads?
+When training against a probe reduces the frequency of its alarms,
+what independent observation can distinguish a lower rate of the
+behaviour from a higher rate of missed detections?
 
-Part~I has asked what three kinds of evaluation certify: a score, a
-judge's verdict, and a reading of the internal state. Part~II asks what
-can be inferred about a system from the choices it makes.
+Sections~\ref{sec:goodhart}--\ref{sec:probes} have asked what three
+kinds of evaluation certify: a score, a judge's verdict, and a reading
+of the internal state. The next two sections treat the system as an
+agent, and ask what its choices reveal about its goals and what it will
+do when its goal is unknown.
 
 % =============================================================
 % PART II. AGENCY
@@ -1627,11 +1838,15 @@ are that choices reveal what an agent wants, and that a capable agent
 must maximize expected utility at all. The observation is a preference
 relation over lotteries or acts. The target
 is a utility function, a probability, or simply the claim that the agent
-pursues a goal. The richer the setting, the less is identified: utility
-up to a positive affine map (Section~\ref{sec:vnm}); probability exactly
-under state independence, and not at all without it
-(Section~\ref{sec:aa}); nothing once utility is defined over whole
-histories (Section~\ref{sec:histories}). Section~\ref{sec:coherence}
+pursues a goal. Preferences over lotteries determine utility up to a positive
+affine transformation (Section~\ref{sec:vnm}). Preferences over acts
+determine subjective probabilities under the Anscombe--Aumann assumptions.
+Allowing state-dependent utilities leaves a whole set of compatible
+probabilities (Section~\ref{sec:aa}). Once utilities may reward actions
+in their historical context, every deterministic policy has a
+rationalization, and without state independence choices cannot tell a
+change of beliefs from a change of values
+(Section~\ref{sec:histories}). Section~\ref{sec:coherence}
 asks whether an agent must have expected-utility preferences on pain of
 being exploited.
 
@@ -1662,14 +1877,15 @@ $c > 0$ and $d \in \R$.
 
 % Not from the papers: this proof of the uniqueness clause (Kreps leaves
 %   the theorem's proof partly as exercises) and the identification reading.
-We prove the uniqueness clause. Write $\delta_z$ for the point mass at
+We give the argument for uniqueness by normalizing between two
+extreme prizes. Write $\delta_z$ for the point mass at
 $z$, and $E_u(p) = \sum_z p(z) u(z)$.
 
 \begin{proof}[Proof of uniqueness]
 Affine maps with $c > 0$ preserve every comparison, since
 $\sum_z p(z) = 1$. Conversely, let $u$ and $u'$ both represent $\succ$.
-If no two lotteries are strictly ranked, both are constant and
-$u' = u + (u' - u)$. Otherwise pick $z_1, z_0$ maximizing and minimizing
+If no two lotteries are strictly ranked, $u$ and $u'$ are both constant,
+so $u' = u + d$ for a constant $d$. Otherwise pick $z_1, z_0$ maximizing and minimizing
 $u$, so $\delta_{z_1} \succ \delta_{z_0}$. For each $z$ let
 $\alpha_z = (u(z) - u(z_0))/(u(z_1) - u(z_0))$. Then
 $\delta_z \sim \alpha_z\delta_{z_1} + (1-\alpha_z)\delta_{z_0}$, because
@@ -1739,8 +1955,11 @@ $p_i \geq 0$ by (AA1), and $\sum_i p_i = u^*[1, \dots, 1] = 1$.
 \end{proof}
 
 Here preferences identify the probability exactly, and the two
-utilities up to affine maps. Both assumptions say that a prize is worth
-the same whichever horse wins. Aumann's objection, recounted by Karni,
+utilities up to affine maps. (AA1) makes preferences \emph{state
+independent}: every state uses the same ranking $\succsim$ of roulette
+lotteries, which Karni states as an axiom on conditional preferences at
+non-null states \cite[\S2.2, (A.5)]{karni1993}. (AA2) links objective
+mixing before and after the race. Aumann's objection, recounted by Karni,
 is a man who bets on his wife surviving an operation because money would
 be worthless to him if she died. Then utility and probability ``may not
 be disentangled'' \cite[\S1]{karni1993}. Without state independence, independence, the
@@ -1779,7 +1998,8 @@ $w(\cdot\,;s)$ constant, and $s$ null.
 
 The identified set of $p$ is every probability positive on the
 non-null states: when all states are non-null, the whole interior of
-the simplex. More choices of the same kind cannot shrink it. Karni
+the simplex. This ambiguity persists even if every pair of acts has
+been compared. Karni
 requires theories to be refutable ``by observation of choice behavior'',
 and faults Karni, Schmeidler and Vind (1983) for relying on hypothetical
 choices \cite[\S1]{karni1993}. His repair, \emph{state invariance}
@@ -1796,7 +2016,7 @@ restricting the class of models rather than by observing more.
 %   Shah's construction, its proof, and the identification readings of
 %   Shah and of Dietrich and List.
 
-Shah observes that a policy alone constrains nothing. Define
+Shah gives a utility that rationalizes any prescribed deterministic policy. Define
 $U(h, a) = 1$ ``if the policy would take action $a$ given history $h$,
 else $0$'' \cite{shah2018}.
 
@@ -1819,7 +2039,7 @@ $\rho q\gamma^t$.
 Being an expected-utility maximizer therefore restricts behaviour only
 once the domain of utility is restricted. In Shah's words, the theorem
 ``turns out to be not very interesting when `outcomes' refers to
-`universe-histories'\,'', and ``there's no reason to take as an
+`universe histories'\,'', and ``there's no reason to take as an
 assumption that an AI system will have a utility function over
 states/snapshots''.
 
@@ -1839,8 +2059,76 @@ restriction to every $X_M$ with $M \in \mathcal M$ is identical'', where
 $X_M$ is the set of property combinations displayed in state $M$
 \cite[Remark~2]{dietrich2013}. The weighing relation is therefore
 identified exactly on combinations that co-occur. Shah's construction
-imposes no structure and identifies nothing. Structure on where
-preferences come from is what makes them identifiable.
+leaves the goal underdetermined by a policy, while Dietrich and List
+identify the weighing relation on co-occurring combinations by
+restricting how salient properties can enter preferences.
+
+% Not from the papers: Proposition (changes of belief and of value), its
+%   proof, and the reading after it. The summary of Dietrich and List's
+%   Sec. 6.1 is theirs.
+Dietrich and List also weigh the classical alternative to their account,
+the ``informational route'': hold preferences over finer alternatives
+fixed, and read every change of preference as a change of beliefs driven
+by information. They argue that it fails in general, since such changes
+would have to follow Bayes's rule, could not produce dynamic
+inconsistency, and would often be irreversible \cite[\S6.1]{dietrich2013}.
+In the setting of Section~\ref{sec:aa}, the underlying question, when a
+change of preference can be read as a change of beliefs alone, has an
+exact answer. Call the ranking of lotteries at a state $s$, with the
+other entries of an act held fixed, the \emph{conditional preference} at
+$s$. It is represented by $w(\cdot\,;s)$, so by Theorem~\ref{thm:vnm} two
+relations have the same conditional preference at a non-null state $s$
+exactly when $w'(\cdot\,;s) = \lambda_s w(\cdot\,;s) + c_s$ for some
+$\lambda_s > 0$ and $c_s \in \R$.
+
+\begin{proposition}[Changes of belief and changes of value]
+\label{prop:change}
+Let $\succsim$ and $\succsim'$ be represented as in
+Section~\ref{sec:aa} by $w$ and $w'$, with the same non-null states, at
+least one.
+\begin{enumerate}[label=(\alph*)]
+  \item For every probability $p$ positive on the non-null states there
+        are $u$ and $u'$ such that $pu$ represents $\succsim$ and $pu'$
+        represents $\succsim'$.
+  \item There are probabilities $p, p'$ and a single $u$ such that $pu$
+        represents $\succsim$ and $p'u$ represents $\succsim'$ if and only
+        if $\succsim$ and $\succsim'$ have the same conditional preference
+        at every non-null state.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) Apply Proposition~\ref{prop:statedep} to each relation. (b) If $pu$
+and $p'u$ represent the two relations, then $p(s), p'(s) > 0$ at each
+non-null $s$ by Proposition~\ref{prop:statedep}, and the uniqueness
+clause of the representation makes $w(\cdot\,;s)$ and $w'(\cdot\,;s)$
+positive affine transforms of $u(\cdot\,;s)$, hence of each other.
+Conversely, let $w'(\cdot\,;s) = \lambda_s w(\cdot\,;s) + c_s$ at the
+non-null states. Take $p$ positive exactly on them, $u = w/p$ there and
+$u = 0$ elsewhere, and $p'(s) = \lambda_s p(s)/\Lambda$ with
+$\Lambda = \sum_t \lambda_t p(t)$ over the non-null $t$. On non-null
+states $pu = w$ and $p'u = (w' - c_s)/\Lambda$, and on null states all
+four functions are constant in $x$. As in the proof of
+Proposition~\ref{prop:statedep}, constants added state by state change no
+comparison, so $pu$ represents $\succsim$ and $p'u$ represents
+$\succsim'$.
+\end{proof}
+
+By (a), every change of preference that keeps the null states can be
+described as a change of values with beliefs held fixed. By (b), it can
+be described as a change of beliefs with values held fixed exactly when
+no conditional preference changes, and such a change can then be
+described either way. From choices alone, the claim that an agent's
+beliefs changed is therefore never forced, and the claim that its
+values changed has content only as the claim that some conditional
+preference changed. State independence restores the distinction. Under
+the Anscombe--Aumann assumptions every conditional preference at a
+non-null state is the ranking of roulette lotteries, so a change that
+keeps that ranking lies in $p$ alone (Theorem~\ref{thm:aa}), and one
+that alters it is a change of values. For an evaluation that detects a change in a system's choices,
+for instance after fine-tuning, the choices settle whether a conditional
+preference moved, and without an assumption such as state independence
+nothing more.
 
 % -------------------------------------------------------------
 \subsection{Coherence arguments}
@@ -1892,8 +2180,8 @@ preferences can
 avoid every completeness pump by a policy: ``if I previously turned down
 some option $X$, I will not choose any option that I strictly disprefer
 to $X$''. Thornley argues that this policy never requires the agent to
-act against its preferences \cite{thornley2023}. The following makes
-the argument exact.
+act against its preferences \cite{thornley2023}. We formalize this
+step using the set of outcomes still admissible after earlier refusals.
 
 % Not from the papers: Proposition (Thornley's policy) and its proof,
 %   which make precise the argument sketched in the post.
@@ -1958,7 +2246,7 @@ to violate it as the route to shutdownability that he is exploring
 \cite[\S8]{thornley2024}.
 
 % -------------------------------------------------------------
-\subsection{Further results}
+\subsection{Preferences over propositions}
 \label{sec:utility-further}
 % Not on the reading list: Bolker 1967 (expected-utility/extra/). Shah
 %   2018 and Thornley 2024,
@@ -1979,16 +2267,17 @@ $(J, P) \mapsto (aJ + bP,\, cJ + dP)$ with $ad - bc > 0$
 % Not from the papers: the table, the synthesis, the further questions
 %   and the bridge.
 
-Table~\ref{tab:utility} shows that identification improves only when the
-model class shrinks, by an assumption such as state independence or a
-utility on states, or when the observation grows, as when Anscombe and
-Aumann ``enlarge the domain of choice in the Savage formulation''
-\cite[Ch.~4]{kreps1988}. More choices of the same kind never help.
+Table~\ref{tab:utility} treats each preference relation as fully
+observed. With only a finite list of comparisons, another comparison
+can narrow the set of compatible representations. The ambiguity in
+Proposition~\ref{prop:statedep} survives even full observation. Every
+probability positive on the non-null states reproduces the entire
+ranking with suitable state-dependent utilities.
 Coherence arguments would derive the restriction to expected-utility
 maximizers from competence instead of assuming it, and for completeness
 that inference fails (Proposition~\ref{prop:thornley}).
 
-\begin{table}[h]
+\begin{table}[!htb]
 \centering
 \small
 \begin{tabular}{lll}
@@ -1998,14 +2287,15 @@ Observation & Model class & Identified \\
 preferences on lotteries & vNM axioms & $u$ up to $cu + d$ \\
 horse lotteries & state independence & $p$ exactly; $u$ up to $cu+d$ \\
 horse lotteries & state dependence & $p$: any positive on non-null states \\
+a change of preferences & state dependence & only whether a conditional preference changed \\
 preferences on propositions & Jeffrey--Bolker & $(J,P)$ up to fractional linear maps \\
-a policy & utility over histories & nothing \\
+a policy & utility over histories & many goals rationalize the policy \\
 preferences across states $M$ & property-based & weighing relation on co-occurring pairs \\
 \bottomrule
 \end{tabular}
 \caption{What choice data identify (Theorems~\ref{thm:vnm}
-and~\ref{thm:aa}, Propositions~\ref{prop:statedep}
-and~\ref{prop:histories}, \cite{bolker1967}, \cite{dietrich2013}).}
+and~\ref{thm:aa}, Propositions~\ref{prop:statedep}, \ref{prop:histories}
+and~\ref{prop:change}, \cite{bolker1967}, \cite{dietrich2013}).}
 \label{tab:utility}
 \end{table}
 
@@ -2014,12 +2304,11 @@ Does Thornley's policy extend to trees with chance nodes and uncertain
 offers, and can an agent following it also be shutdownable in the sense
 of \cite{thornley2024}?
 
-The power-seeking theorems make both restrictions explicitly: goals
-are functions of states or final outcomes, not of histories, and they
-are weighed by a symmetric measure. By
-Proposition~\ref{prop:histories}, without the first every policy,
-shutting down included, maximizes some goal. The next section asks
-what follows once both are granted.
+The inverse problem here was to infer a goal from choices. The next
+section asks a forward question. Given an environment, a rule for
+choosing actions and a distribution over possible rewards, how often
+will an action such as avoiding shutdown be optimal? The distribution
+over rewards is an additional assumption about how goals arise.
 
 % =============================================================
 
@@ -2031,16 +2320,16 @@ The instrumental convergence thesis says that agents with very different
 final goals will tend to pursue the same instrumental subgoals:
 survival, resources, keeping options open. The safety claim at stake is
 a warning: a capable optimizer with an unknown goal will tend to avoid
-being shut down. The power-seeking theorems
-make this precise for agents that optimize a goal in a known
-environment. In the language of Section~\ref{sec:identification}, the
-observation is the environment and the target is the behaviour of an
-optimal agent whose goal is unknown. The environment alone identifies
-nothing, since every policy is optimal for a constant reward, so each
-theorem puts a measure on goals. Each also fixes the domain of goals,
-states or final outcomes, without which optimality constrains nothing
-(Proposition~\ref{prop:histories}). This section asks how much of the
-conclusion the measure carries. Section~\ref{sec:power-def} defines
+being shut down. In the language of Section~\ref{sec:identification},
+the observation is a known environment and the target is the action an
+optimal agent takes there when its state reward is unknown. The
+environment alone does not identify it, since a constant reward makes
+every policy optimal. Turner et al.\ compare
+actions by counting permutations of rewards or reward distributions.
+Under an exchangeable law, these counts also have a probabilistic
+interpretation (Remark~\ref{rem:exchangeable}). The predictive question
+is how much the environmental structure and the choice of measure each
+contribute. Section~\ref{sec:power-def} defines
 POWER, Section~\ref{sec:symmetry} gives the symmetry argument of Turner
 et al.\ \cite{turner2021}, and Section~\ref{sec:retarget} its
 quantitative form due to Turner and Tadepalli \cite{turner2022}.
@@ -2081,7 +2370,8 @@ of two draws.
 % Not from the papers: the support-function reading, Lemma (support),
 %   Proposition (mean width), their proofs, and the check against
 %   Turner et al.'s Fig. 3.
-Write $h_K(r) = \max_{x \in K} \langle x, r\rangle$ for the
+We recast Turner's value geometrically and derive a width formula for
+centrally symmetric rewards. Write $h_K(r) = \max_{x \in K} \langle x, r\rangle$ for the
 \emph{support function} of a nonempty compact $K \subseteq \R^n$. Then
 $V^*_R(s,\gamma) = h_{\F(s)}(r)$: optimal value is the support function
 of the set of visit distributions, evaluated at the reward. The same
@@ -2109,7 +2399,7 @@ $h_{K'}(r) > h_K(r)$.
 \begin{proposition}[POWER is a mean width]
 \label{prop:width}
 Let $D$ be the law of $c\mathbf 1 + R_0$, where $c \in \R$ and $R_0$ is
-bounded with $R_0 \sim -R_0$. Write
+bounded, with $R_0$ and $-R_0$ equal in law. Write
 $w_K(r) = h_K(r) + h_K(-r)$ for the width of $K$ in direction $r$. Then
 \[
   \POWER_D(s,\gamma) = c + \frac{1-\gamma}{2\gamma}\,
@@ -2228,10 +2518,31 @@ distribution, then $\P(a \text{ is average-optimal}) = n/(n+1)$.
 \end{corollary}
 
 \begin{proof}
-Ties have probability zero and the coordinates are exchangeable, so the
+Figure~\ref{fig:shutdown} illustrates the choice. Ties have
+probability zero and the coordinates are exchangeable, so the
 argmax of $r$ over $\mathcal A \cup \mathcal B$ is uniform. Action $a$ is
 optimal exactly when the argmax lies in $\mathcal B$.
 \end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, terminal/.style={draw,rounded corners=2pt,inner sep=4pt},line width=.5pt]
+  \node (start) at (0,0) {$s$};
+  \node[terminal] (off) at (3,.65) {Shutdown $\varnothing$};
+  \node (select) at (3,-.55) {Choose a terminal state};
+  \node[terminal] (first) at (6.8,.08) {$b_1$};
+  \node (dots) at (6.8,-.55) {$\vdots$};
+  \node[terminal] (last) at (6.8,-1.18) {$b_n$};
+  \draw[->] (start) -- node[above] {$a'$} (off.west);
+  \draw[->] (start) -- node[below] {$a$} (select.west);
+  \draw[->] (select.east) -- (first.west);
+  \draw[->] (select.east) -- (last.west);
+\end{tikzpicture}
+\caption{Shutdown gives one terminal reward. Continuing lets the agent
+choose the largest of $n$ terminal rewards. Under i.i.d.\ continuous
+rewards, each of the $n+1$ states is equally likely to have the largest.}
+\label{fig:shutdown}
+\end{figure}
 
 The general results drop the simplifications. Under conditions on
 non-dominated visit distributions and reachability, states and actions
@@ -2388,7 +2699,7 @@ results below hold.}
 Permuted inclusion is the analogue of Turner et al.'s ``contains a
 copy''. Table~\ref{tab:tarsney} summarizes Tarsney's Propositions 1--4.
 
-\begin{table}[h]
+\begin{table}[!htb]
 \centering
 \begin{tabular}{lll}
 \toprule
@@ -2415,6 +2726,8 @@ convergent.
 % Not from the papers: the proof via Lemma (support) and the
 %   counterexample to absolute convergence (Tarsney calls that part
 %   trivial); the rest follows Tarsney's proofs.
+We adapt Tarsney's proof by expressing inclusion through support functions
+and giving an explicit example where ties persist.
 \begin{proof}
 (i) If $\mathbf L(t_j) \subseteq \mathbf L(t_i)$, then
 $u(t_i) \geq u(t_j)$ for every $u$ by Lemma~\ref{lem:support}(b), so
@@ -2496,14 +2809,17 @@ absolute power is nearly as attractive \cite[\S6]{tarsney2025}.
 \subsection{Discussion}
 \label{sec:power-discussion}
 % Not from the papers: the synthesis, the use of Remark (exchangeable)
-%   to make Thorstad's external reading precise, the further question
-%   (adapted from Turner and Tadepalli, Sec. 6.2) and the bridge.
+%   to make Thorstad's external reading precise, the further questions
+%   (the first adapted from Turner and Tadepalli, Sec. 6.2; the
+%   game-value question is ours) and the bridge.
 
-The prior over goals does the work. Every positive result either counts
-orbits, which is to assume an exchangeable prior
-(Remark~\ref{rem:exchangeable}), or quantifies over symmetric priors, and
-Proposition~\ref{prop:incomplete} shows that a complete ranking by power
-must use more information about how goals are generated. Thorstad,
+The injection in Theorem~\ref{thm:options} is a counting argument
+about the environment. Its conclusion holds on each orbit. Turning that
+count into a prediction for a population of agents requires a model of
+how rewards are generated. Exchangeability supplies uniform weights
+within each orbit (Remark~\ref{rem:exchangeable}).
+Proposition~\ref{prop:incomplete} shows why even symmetry can leave
+two situations without a common ranking. Thorstad,
 granting the mathematics, presses this point
 \cite[\S5.4.3]{thorstad2024}. Read as a claim about one agent with
 credences over rewards, $\geq_{\mathrm{most}}$ is ``behaviorally
@@ -2513,10 +2829,9 @@ produced a permuted reward. By Remark~\ref{rem:exchangeable}, that is
 the premise that the process choosing rewards treats states
 exchangeably, and an orbit statement says nothing about a reward chosen
 deliberately, for instance to be moral \cite[\S5.4.4]{thorstad2024}.
-What the theorems do establish is that power-seeking is not a
-special feature of a few unusual goals: under symmetry, whenever a goal
-makes shutdown optimal, a permuted goal makes avoiding it optimal, at
-least $n$ times over (Theorem~\ref{thm:retarget}). Whether seeking power implies disempowering
+Under $n$-retargetability, each orbit contains at least $n$ parameter
+settings strictly favouring continuation for each one strictly favouring
+shutdown (Theorem~\ref{thm:retarget}). Whether seeking power implies disempowering
 others is left open by both Turner et al.\ and Tarsney
 \cite[\S7]{turner2021}, \cite[\S7]{tarsney2025}.
 
@@ -2526,186 +2841,177 @@ inherit its tendency \cite[\S6.2]{turner2022}? The theorems concern
 optimal agents, and ``learned policies are rarely optimal''
 \cite[\S7]{turner2021}.
 
-Across the five topics, a quantity that can be observed or computed has
-stood in for one that cannot. The next section collects these instances.
+Tarsney's relations need no prior over utilities but are incomplete. A
+prior-free alternative scores a situation $t$ by a game value, such as
+$\min_{u \in \mathcal U} h_{\mathbf L(t)}(u)$, the expected utility an
+agent can guarantee when its utility is chosen adversarially from a set
+$\mathcal U$. Any such score is a total relation, so by the proof of
+Proposition~\ref{prop:incomplete} it fails to predict choice under some
+admissible distribution. For which classes of distributions, and so for
+which $\mathcal U$, does it predict choice, and does that move the
+arbitrariness from the prior into the choice of $\mathcal U$?
 
-% \section{Mechanistic Evidence and Causal Abstraction}
-% \label{sec:mechinterp}
-% Not on the reading-group map. Keep only if read.
-
-% =============================================================
-
+\Needspace{9\baselineskip}
 \section{Synthesis}
 \label{sec:synthesis}
 % Not from the papers: this whole section (the table, the proposition,
 %   its proof and the instances) is our synthesis of earlier sections.
 
-\subsection{A common pattern}
-\label{sec:pattern}
+Table~\ref{tab:synthesis} gives a representative result from each
+topic. The conclusions differ in what they quantify over. A bound on
+a population risk, for instance, permits individual errors. A bound on
+how often an action is optimal permits rewards for which a different
+action is optimal.
 
-Each section compared an observation with a target. Each found a class
-of models on which the first determines or bounds the second, and a
-model outside that class on which it does not.
-
-\begin{table}[h]
+\begin{table}[!htb]
 \centering
-\footnotesize
+\small
+\renewcommand{\arraystretch}{1.12}
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llll@{}}
+\begin{tabularx}{\linewidth}{@{}l *{3}{>{\raggedright\arraybackslash}X}@{}}
 \toprule
-Section & Observation $\to$ target & Holds when & Fails when \\
+Topic & Quantity guaranteed & Assumptions & What remains unknown \\
 \midrule
-\ref{sec:goodhart} Goodhart & evaluation $\to$ deployed risk &
-  $\D$ is $\varepsilon$-sensitive (Prop.~\ref{prop:certificate}) &
-  deployment moves the data \\
-\ref{sec:debate} Debate & verdict $\to$ truth &
-  the judge is fixed (Thm.~\ref{thm:doubly}) &
-  debaters move the judge \\
-\ref{sec:probes} Probes & accuracy $\to$ encoded variable &
-  nuisances vary freely (Prop.~\ref{prop:nonid}) &
-  confounds; training moves means \\
-\ref{sec:utility} Utility & choices $\to$ utility, belief &
-  state independence (Thm.~\ref{thm:aa}) &
-  state dependence; histories \\
-\ref{sec:power} Power & environment $\to$ behaviour &
-  exchangeable prior (Rem.~\ref{rem:exchangeable}) &
-  asymmetric prior; learned policies \\
+Goodhart & Evaluated risk certifies deployed risk to within $L_z r$
+  (Prop.~\ref{prop:certificate}).
+  & The loss is $L_z$-Lipschitz in the data and the shift in $W_1$ is at most $r$.
+  & A score on the evaluation population alone gives no value for $r$. \\
+\addlinespace
+Debate & Verifier accepts with probability at least $3/5$ on members
+  and at most $2/5$ on nonmembers (Thm.~\ref{thm:doubly}(c)).
+  & The prescribed prover for each case is honest. The machine meets
+    the margin and oracle-sensitivity conditions of the protocol.
+  & Reliability of a particular human judge and a pair of learned debaters. \\
+\addlinespace
+Probes & The joint law under the second design distinguishes the two encoding
+  hypotheses (Prop.~\ref{prop:nonid}).
+  & The second design varies the nuisance independently of the label.
+    The encoding mechanism is one of the two specified.
+  & Other mechanisms, causal use, and the error rate of a deployed monitor. \\
+\addlinespace
+Utility & Full preferences over acts determine one belief vector
+  (Thm.~\ref{thm:aa}).
+  & Anscombe--Aumann's preference axioms link statewise prizes to a common utility scale.
+  & With state-dependent utilities, every belief positive on non-null states is compatible. \\
+\addlinespace
+Power & Continuing is average-optimal with probability $n/(n+1)$
+  over rewards (Cor.~\ref{cor:shutdown}).
+  & One shutdown state competes with $n$ reachable terminal states.
+    Rewards are i.i.d.\ and continuous.
+  & Which reward a trained agent has and which action it takes. \\
 \bottomrule
-\end{tabular}
-\caption{When an observation identifies or certifies its target.}
+\end{tabularx}
+\caption{Five safety questions and the scope of their mathematical guarantees.}
 \label{tab:synthesis}
 \end{table}
 
-\subsection{The certification principle}
+\subsection{Using an evaluation under changed conditions}
 \label{sec:principle}
 
-Every guarantee in Table~\ref{tab:synthesis} rests on an invariance:
-of the data under deployment, of the judge under debate, of class means
-under training, of conditional preferences across states, of the prior
-under relabelling of states. The following makes the common core
-precise.
+Sections~\ref{sec:goodhart}--\ref{sec:probes} each transfer a quantity
+measured under one condition to another. Each transfer needs a distance
+between the two conditions, and the right distance depends on the
+quantities transferred.
 
-\begin{proposition}[Certification requires invariance]
+\begin{proposition}[Transferring evaluated quantities]
 \label{prop:invariance}
-Let $(\mathcal Q, d)$ be a metric space of conditions under which a
-system can be evaluated or deployed, $P \in \mathcal Q$ the condition at
-evaluation and $Q \in \mathcal Q$ the condition at deployment, and
-$\mathcal F$ a family of functions $\mathcal Q \to \R$, the quantities to
-be certified.
+Let $\mathcal Q$ be a set of conditions under which a system can be
+evaluated or deployed, $P \in \mathcal Q$ the evaluation condition, and
+$\mathcal F$ a family of real-valued functions on $\mathcal Q$, the
+quantities to be transferred. For $Q \in \mathcal Q$ put
+$d_{\mathcal F}(P,Q) = \sup_{F \in \mathcal F} |F(Q) - F(P)|$.
 \begin{enumerate}[label=(\alph*)]
-  \item If every $F \in \mathcal F$ is $K$-Lipschitz, the evaluation
-        certifies each $F(Q)$ to within $K\,d(P, Q)$.
-  \item If $\mathcal F$ separates the points of $\mathcal Q$, the
-        evaluation gives every $F(Q)$ exactly if and only if $Q = P$.
+  \item If $d_{\mathcal F}(P,Q) \leq r$, the values $F(P)$ certify every
+    $F(Q)$, $F \in \mathcal F$, to within $r$, and no radius smaller than
+    $d_{\mathcal F}(P,Q)$ does so for all of $\mathcal F$.
+  \item If $d$ is a metric on $\mathcal Q$ and
+    $|F(Q) - F(P)| \leq K d(P,Q)$ for all $F \in \mathcal F$ and
+    $Q \in \mathcal Q$, then $d_{\mathcal F}(P,\cdot) \leq K d(P,\cdot)$.
+  \item If $\mathcal F$ separates the points of $\mathcal Q$, then
+    $F(Q) = F(P)$ for every $F \in \mathcal F$ if and only if $Q = P$.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-(a) is the Lipschitz condition. For (b), if $F(Q) = F(P)$ for every
-$F \in \mathcal F$ and $\mathcal F$ separates points, then $Q = P$; the
-converse is clear.
+(a) and (b) restate the definition of $d_{\mathcal F}$ as a supremum.
+For (c), if $Q \neq P$, point separation supplies an $F$ with
+$F(Q) \neq F(P)$, and the converse is clear.
 \end{proof}
 
-The proposition is elementary. Its content lies in three instances, each
-a result of the report.
-\begin{itemize}
-  \item \emph{Data.} Take $\mathcal Q = \mathcal P_1$ with $W_1$ and
-        $\mathcal F$ the expected $L_z$-Lipschitz losses. By
-        Kantorovich--Rubinstein duality, (a) is the bound of
-        Proposition~\ref{prop:certificate} and (b) its exactness
-        clause.
-  \item \emph{Judges.} Take oracles with
-        $d(O, O') = \sup_z |\P[O(z) = 1] - \P[O'(z) = 1]|$ and
-        $\mathcal F$ the probabilities $\P[M^O(x) = 1]$ that a protocol
-        certifies. Brown-Cohen et al.'s Lipschitz condition
-        \cite[Def.~6.1]{browncohen2023} makes these $K$-Lipschitz, and
-        (a) is Remark~\ref{rem:judge-shift}.
-  \item \emph{Representations.} Take the class-conditional means
-        $(\mu_0, \mu_1)$ of a representation with
-        $d = \max_z \|\mu_z - \mu'_z\|$, and $\mathcal F$ the
-        class-conditional mean scores $\langle w, \mu_z\rangle$ of unit
-        vectors $w$. These are $1$-Lipschitz and separate points, and by
-        Theorem~\ref{thm:leace} whether a linear probe trained with a
-        convex loss beats a constant depends on nothing else. A probe monitor certifies only while
-        training leaves the class means in place
-        (Section~\ref{sec:probes-discussion}).
+The proposition is elementary. What the earlier sections supply, for
+each family, is the distance $d_{\mathcal F}$ and a bound on it.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Data.} For the expectations of all $1$-Lipschitz functions
+        of the data, $d_{\mathcal F} = W_1$ by Kantorovich--Rubinstein
+        duality (Section~\ref{sec:distances}), so $W_1$ is the smallest
+        distance that transfers all such losses at once, and (c) is the
+        exactness clause of Proposition~\ref{prop:certificate}. That
+        proposition bounds $W_1$ by $\varepsilon\|\phi - \theta_0\|$, and
+        its sharpness clause shows that $\varepsilon$-sensitivity allows
+        no better bound.
+  \item \emph{Judges.} For the probabilities $\P[M^O(x) = 1]$ over inputs
+        $x$, with $d$ the largest change in an oracle answer probability,
+        (b) is Remark~\ref{rem:judge-shift}. The verifier's completeness
+        and soundness need the separate protocol argument of
+        Theorem~\ref{thm:doubly}.
+  \item \emph{Monitors.} For the probabilities $Q_+(A)$ of all sets of
+        scores among positive cases, $d_{\mathcal F}$ is the total
+        variation distance of Section~\ref{sec:probes-discussion}, and
+        the miss rate is one of these quantities. Class means determine
+        only the mean score of each fixed affine probe, and
+        Example~\ref{ex:monitor-shift} keeps them fixed while the miss
+        rate rises from $0$ to $1/2$.
 \end{itemize}
-The other two rows rest on invariance under a group rather than a
-metric. The power-seeking bounds are probabilities for every prior
-invariant under relabelling states (Remark~\ref{rem:exchangeable}).
-Anscombe and Aumann identify probability only for preferences invariant
-across states, and without that invariance it is not identified at all
-(Proposition~\ref{prop:statedep}). What the report leaves open is which
-mechanisms, outside the reach of the system being certified, keep the
-relevant condition invariant when the system models its evaluator.
-Staged deployment is one such mechanism for the first row
-\cite[\S5.4.2]{clymer2024}. We found none in the papers read for the
-others.
+Choosing the family to transfer thus matters as much as bounding its
+shift.
+
+\subsection{From explaining choices to predicting them}
+
+Consider a system that continues operating when offered shutdown. In
+the inverse direction, that choice is compatible with many goals.
+Even observing its whole deterministic policy admits a utility rewarding
+exactly the actions it takes (Proposition~\ref{prop:histories}).
+In the forward direction, Figure~\ref{fig:shutdown} fixes what each
+action makes reachable. Giving the $n+1$ terminal states independent,
+identically distributed continuous rewards makes the largest reward
+equally likely to occur at each state. The resulting probability
+$n/(n+1)$ describes variation across draws of the reward. To use it
+to predict behaviour in a trained system, one still needs evidence
+about the goals training produces and how closely the policy optimizes
+its goal.
+
+These gaps point to different empirical questions. For a probe, one can
+vary the task format while preserving the label, then measure missed
+detections under a proposed deployment shift. For shutdown, the pertinent
+question is whether the training process gives comparable weight to
+permuted rewards. In each case the mathematics identifies an assumption
+on which the safety conclusion turns and a comparison that could put
+that assumption in doubt.
+
+\paragraph{An open problem.}
+Every radius in Section~\ref{sec:principle} comes from an assumption
+rather than an observation: $\varepsilon$-sensitivity of the data,
+$K$-Lipschitzness of the machine at the judge, a total-variation bound
+on monitor scores. A single evaluation cannot establish such a bound
+(Section~\ref{sec:goodhart-discussion}), and optimization by or of the
+system can enlarge it. A system that sandbags or fakes alignment acts on
+its own evaluation (Section~\ref{sec:goodhart-discussion}), debaters may
+move the judge (Section~\ref{sec:debate-discussion}), and training
+against a probe can close the class-mean gap
+(Section~\ref{sec:probes-discussion}). In the papers studied here these
+bounds are assumed or not addressed, and we found none that supplies
+one. Which mechanisms, outside the reach of the system being evaluated,
+can bound these radii when the system models its evaluator is the
+question this report leaves open.
 
 % =============================================================
 
-\appendix
-
-\section{Proofs}
-\label{app:proofs}
-% Long reproduced proofs moved out of the main text. Our own proofs stay in
-% the main text.
-
-% Not from the papers: written up by us from Perdomo et al.'s proof of Thm. 3.5; the
-%   last step (1 - u <= e^{-u}) is ours.
-\begin{proof}[Proof of Theorem~\ref{thm:rrm}]
-Fix $\theta, \theta'$, let $f(\phi) = \E_{Z\sim\D(\theta)}\ell(Z;\phi)$
-and $f'(\phi) = \E_{Z\sim\D(\theta')}\ell(Z;\phi)$, and put
-$x = G(\theta)$, $y = G(\theta')$. Adding the strong-convexity
-inequalities for $f$ at $(x,y)$ and at $(y,x)$ gives
-$\gamma\|x-y\|^2 \leq (\nabla f(x) - \nabla f(y))^\top (x - y)$. The
-first-order optimality conditions on $\Theta$ give
-$\nabla f(x)^\top(x-y) \leq 0$ and $\nabla f'(y)^\top(x-y) \geq 0$, so
-\[
-  \gamma\|x-y\|^2 \leq (\nabla f'(y) - \nabla f(y))^\top(x-y)
-  = \E_{\D(\theta')}[g(Z)] - \E_{\D(\theta)}[g(Z)],
-\]
-where $g(z) = (x-y)^\top\nabla_\theta\ell(z;y)$; the Lipschitz
-assumptions justify exchanging gradient and expectation. By joint
-smoothness $g$ is $\beta\|x-y\|$-Lipschitz, so
-Section~\ref{sec:distances} and $\varepsilon$-sensitivity bound the
-right side by $\beta\varepsilon\,\|x-y\|\,\|\theta-\theta'\|$.
-Dividing by $\|x-y\|$ (the case $x=y$ is trivial) proves (a). For (b),
-$G$ is then a contraction of the complete metric space $\Theta$. By the
-Banach fixed-point theorem it has a unique fixed point, which is the
-unique stable point, and by $1 - u \leq e^{-u}$,
-\[
-  \|\theta_t - \theta_{\mathrm{PS}}\|
-  \leq (\varepsilon\beta/\gamma)^t\,\|\theta_0-\theta_{\mathrm{PS}}\|
-  \leq e^{-t(1-\varepsilon\beta/\gamma)}\,\|\theta_0-\theta_{\mathrm{PS}}\|,
-\]
-which is at most $\delta$ for the stated $t$.
-\end{proof}
-% Further proofs go here.
-
-\section{Notation}
-\label{app:notation}
-\tbw
-
-% =============================================================
-
-% Bibliography: switched off for now. Every entry in references.bib is
-% commented out, so BibTeX fails, latexmk stops after the first pdflatex
-% pass, and the table of contents stays empty and unlinked. Uncomment once
-% references.bib has entries (and remove \nocite{*} once you cite with \cite).
-% \nocite{*}
-% \bibliographystyle{unsrt}
-% \bibliography{references}
-
-% Manual bibliography until references.bib is in use. Alphabetical by
-% first author. Entries copied from llm-report.tex (checked); debate
-% entries checked against the PDFs in debate/. Sipser is taken from the
-% reference list of Irving et al. (not in the folder).
-% Probe entries checked against the PDFs in linear-probes/.
-% Power-seeking entries checked against the PDFs in power-seeking/.
-% Expected-utility entries checked against the PDFs in expected-utility/
-% (Kreps publisher and Bolker pages from standard references).
+% References are maintained in the bibliography below.
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
 \begin{thebibliography}{99}
+\raggedright
 
 \bibitem{anscombe1963}
 F.~J.~Anscombe and R.~J.~Aumann,
